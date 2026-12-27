@@ -6,51 +6,24 @@
 
 ## 1. 执行器
 
-<!--@unset-->
-- 未定型（C2 末尾再选开发方式）。现在没有 `.ai/executor` 是正常的。
-- 下面两版的文件都列出。标"仅云端版""仅本地版"的，定型时只留一版。
-<!--@/unset-->
-<!--@cloud-->
 - `cloud`（云端版）：Cezar 在云服务器上按 `.ai/cezar/workflows/` 的工作流图执行。
-<!--@/cloud-->
-<!--@local-->
-- `local`（本地版）：在本机用 `/goal` 按 `.ai/goals/` 的目标文件执行。
-<!--@/local-->
 
 ## 2. 文件
 
 ### .ai/
 
-<!--@cloud-->
 - `.ai/executor`：记着所选的开发方式，定型时生成
 - `.ai/variants/pristine.json.gz`：模板原件包，切换开发方式时用，不要打开或改，定型时生成
-<!--@/cloud-->
-<!--@local-->
-- `.ai/executor`：记着所选的开发方式，定型时生成
-- `.ai/variants/pristine.json.gz`：模板原件包，切换开发方式时用，不要打开或改，定型时生成
-<!--@/local-->
-<!--@unset-->
-- `.ai/executor.json`：执行器清单，列两版独有的文件和带标记的文件；`set-executor.mjs` 读，定型后删掉
-- `.ai/variants/local/docs/intake-checklist.sample.json`：接入清单样例的本地版原件，定型为本地版时覆盖 `docs/` 下同名文件
-- `.ai/variants/local/docs/intake-checklist.sample.md`：上面样例生成的表，定型为本地版时覆盖 `docs/` 下同名文件
-<!--@/unset-->
 - `.ai/variants/README.md`：说明这个目录只给定型和切换命令用（定型后原件包也放在这里）
-<!--@local-->
-- `.ai/README.md`：执行层各目录的说明（仅本地版）
-<!--@/local-->
 - `.ai/bin/acceptance-lib.mjs`：锁定验收脚本的公用函数；`gen-labels`、`required-tests`、`spec-lint`、`contract-matrix`、`ref-verify` 导入
 - `.ai/bin/approvals.mjs`：把要你决定的事列成单子并批量决定；你在自己的终端运行
 - `.ai/bin/automerge.sh`：审查通过后按提交号合并 PR，或收回自动合并；执行器流程和 `merge-pr.sh` 调用
-<!--@cloud-->
 - `.ai/bin/batch-cycle.mjs`：提交服务每一轮的派发逻辑；`submit-modules.mjs` 调用（仅云端版）
 - `.ai/bin/batch-evidence.mjs`：按运行和 PR 的证据判定板块状态；`batch-cycle.mjs`、`batch-finish.mjs` 调用（仅云端版）
 - `.ai/bin/batch-finish.mjs`：批次收尾和通知；`submit-modules.mjs`、`ledger.mjs` 调用（仅云端版）
-<!--@/cloud-->
 - `.ai/bin/batch-io.mjs`：读 GitHub 和事件记录的公用函数；`integration-head`、`real-chain` 等导入
 - `.ai/bin/batch-state.mjs`：台账和板块清单校验的公用函数；GitHub 守卫、`check-modules.mjs` 等导入
-<!--@cloud-->
 - `.ai/bin/batch-watch.mjs`：长时间运行只提醒不停止的看门狗；`submit-modules.mjs` 调用（仅云端版）
-<!--@/cloud-->
 - `.ai/bin/check-modules.mjs`：核对 `docs/modules.json` 的格式和板块规模；C3 写计划时运行
 - `.ai/bin/ci-infra.sh`：判断失败是否属于基础设施类；执行器流程和 `infra-wait.sh` 调用
 - `.ai/bin/ci-red.sh`：判断 PR 是否真的检查失败；执行器流程调用
@@ -68,14 +41,9 @@
 - `.ai/bin/infra-wait.sh`：基础设施失败时等待后重跑那次检查；执行器流程调用
 - `.ai/bin/intake_md.py`：从接入清单 JSON 生成 `.md` 并核对是否过期；C4、C5、D1 调用
 - `.ai/bin/integration-head.mjs`：核对交付分支当前头的迁移和全量 e2e；E3、F1 开跑前和开批次时调用
-<!--@local-->
-- `.ai/bin/integration-proof.mjs`：核对上游合并提交已进 `integration` 且 e2e 结果如何；`module.md` 会话调用（仅本地版）
-<!--@/local-->
 - `.ai/bin/integration-pr.sh`：读 PR 和退回草稿的公用函数；`automerge.sh`、`wait-merged.sh` 引入
-<!--@cloud-->
 - `.ai/bin/ledger.mjs`：查看和改批次账本（重做、收养、修正）；经 `ledger.sh` 运行（仅云端版）
 - `.ai/bin/ledger.sh`：拿提交服务的锁再运行 `ledger.mjs`；你在服务器上运行（仅云端版）
-<!--@/cloud-->
 - `.ai/bin/merge-evidence.mjs`：极简档下读合并时必过检查全绿的凭据；`batch-io.mjs` 导入
 - `.ai/bin/merge-pr.sh`：唯一合并入口，经可信副本判定后合并；执行器流程、另开的会话和你调用
 - `.ai/bin/open-file.mjs`：用系统默认程序打开要你读或填的文件，另带一个读 Windows“下载”文件夹真实位置的函数（给 `questionnaire-html.mjs` 用）；各阶段提示词调用
@@ -96,29 +64,18 @@
 - `.ai/bin/smoke.sh`：冒烟任务的分支核对和交付步骤；D3 冒烟流程调用
 - `.ai/bin/spec-lint.mjs`：静态核对锁定 spec 的写法；`pnpm acceptance` 调用
 - `.ai/bin/status.mjs`：输出一行批次状态；你和另开的会话运行
-<!--@cloud-->
 - `.ai/bin/submit-modules.mjs`：提交服务本体，按依赖把板块提交给 Cezar；`submit-modules.sh` 调用（仅云端版）
 - `.ai/bin/submit-modules.sh`：拿项目锁并启动提交服务；systemd 服务或你运行（仅云端版）
-<!--@/cloud-->
 - `.ai/bin/trusted-export.mjs`：从 `main` 固定提交导出可信脚本副本；`trusted-run.sh`、`review-run.mjs`、`wait-checks.sh` 调用
 - `.ai/bin/trusted-run.sh`：在可信副本里运行合并入口；`merge-pr.sh` 使用
 - `.ai/bin/validate_intake.py`：校验接入清单和 D1 门禁；C4、C5、D1 运行
 - `.ai/bin/wait-checks.sh`：等必过检查结果，失败时记录并分类；执行器流程调用
 - `.ai/bin/wait-merged.sh`：等 PR 按批准的提交号合并；执行器流程调用
 - `.ai/bin/waivers-check.mjs`：F1 开跑前核对未关闭的豁免；开批次时调用
-<!--@cloud-->
 - `.ai/cezar/workflows/final-report.yaml`：总报告工作流图（仅云端版）
 - `.ai/cezar/workflows/foundation-delivery.yaml`：地基交付工作流图（仅云端版）
 - `.ai/cezar/workflows/module-delivery.yaml`：板块和返修交付工作流图（仅云端版）
 - `.ai/cezar/workflows/smoke.yaml`：冒烟工作流图（仅云端版）
-<!--@/cloud-->
-<!--@local-->
-- `.ai/goals/common.md`：`/goal` 目标文件的公共规则（仅本地版）
-- `.ai/goals/final-report.md`：批次总报告的目标文件（仅本地版）
-- `.ai/goals/foundation.md`：地基交付的目标文件，E1 用（仅本地版）
-- `.ai/goals/module.md`：板块和返修交付的目标文件，F1、F2 用（仅本地版）
-- `.ai/goals/smoke.md`：冒烟的目标文件，D3 用（仅本地版）
-<!--@/local-->
 - `.ai/prompts/final-report.md`：总报告撰写提示词
 - `.ai/prompts/foundation-review.md`：地基审查正文
 - `.ai/prompts/maintainer-review.md`：维护者类别改动的审查正文
@@ -130,9 +87,7 @@
 - `.ai/prompts/session-module-fix.md`：板块返修会话模板，`session-prompt.mjs` 填写
 - `.ai/prompts/session-reviewer.md`：审查会话模板，`session-prompt.mjs` 填写
 - `.ai/prompts/strict-review.md`：改护栏、锁定测试等的更严审查清单
-<!--@cloud-->
 - `.ai/systemd/submit-modules.service`：让提交服务常驻的 systemd 单元（仅云端版）
-<!--@/cloud-->
 
 ### .github/
 
@@ -162,12 +117,7 @@
 - `.github/scripts/tier.mjs`：从 `main` 读档位和授权上限；合并、发布和守卫脚本导入
 - `.github/scripts/trusted-release.mjs`：发布链的证据核对；迁移工作流调用
 - `.github/workflows/ci.yml`：PR 上跑 `verify` 和密钥扫描
-<!--@cloud-->
 - `.github/workflows/db-advisors.yml`：测试库体检；迁移后调用，也可手动，并按定时运行
-<!--@/cloud-->
-<!--@local-->
-- `.github/workflows/db-advisors.yml`：测试库体检；迁移后调用，也可手动；定时只在仓库变量 `DB_ADVISORS_ENABLED` 为 `true` 时运行
-<!--@/local-->
 - `.github/workflows/e2e-status.yml`：把 e2e 结果发成可信状态
 - `.github/workflows/e2e.yml`：测试预览部署成功后跑 e2e
 - `.github/workflows/failure-comment.yml`：检查失败后在 PR 上写原因
@@ -227,12 +177,7 @@
 - `prompts/P-C5-schedule.md`：C5 配置排程
 - `prompts/P-D1-config.md`：D1 逐项配凭据并冒烟
 - `prompts/P-D2-privacy.md`：D2 推送前人工复看隐私
-<!--@cloud-->
 - `prompts/P-D3-write.md`：D3 动作 4 写工作流图、脚本和提示词
-<!--@/cloud-->
-<!--@local-->
-- `prompts/P-D3-write.md`：D3 动作 2 核对并实例化目标文件、脚本和提示词
-<!--@/local-->
 - `prompts/P-E1b-gap.md`：E1b 只读审计地基契约缺口
 - `prompts/P-E1c-negative.md`：E1c 只读设计刻意错误的行为
 - `prompts/P-F2-fix.md`：F2 每条问题开一个返修分支
@@ -247,9 +192,6 @@
 - `.gitattributes`：换行统一为 LF
 - `.gitignore`：忽略密钥文件、依赖、构建产物和 `local/`
 - `README.md`：模板说明
-<!--@local-->
-- `START.md`：取模板到开工的步骤（仅本地版）
-<!--@/local-->
 
 ## 3. 约定
 
@@ -287,22 +229,12 @@
 
 ### 密钥放哪里
 
-<!--@cloud-->
 - 本机 `.env.local`、服务器环境文件 `~/secrets/<项目名>.env.local`、Vercel Preview、GitHub Secrets。出处：`docs/workflow-manual.md` B.7。
-<!--@/cloud-->
-<!--@local-->
-- 本机 `.env.local`、执行副本的 `.env.local`（`pool.sh prepare` 从本机复制）、Vercel Preview、GitHub Secrets。出处：`docs/workflow-manual.md` B.7、`.ai/bin/pool.sh`。
-<!--@/local-->
 - 测试迁移连接串只放 GitHub Environment `db-admin`，生产的只放 `prod-db-admin`。出处：`.github/workflows/migrate.yml`。
 
 ### 执行与台账
 
-<!--@cloud-->
 - 提交服务从 `origin/main` 读板块清单，台账在服务器 `~/cezar-state/<项目名>/`。出处：`.ai/bin/submit-modules.mjs`、`docs/workflow-manual.md`。
-<!--@/cloud-->
-<!--@local-->
-- `/goal` 会话在执行副本 `local/run/` 里干活，台账在执行副本的 `local/batch/`。出处：`.ai/goals/common.md`、`docs/workflow-manual.md`。
-<!--@/local-->
 
 ### 交付开关、受保护路径、分支
 
@@ -333,9 +265,6 @@
 - `node .ai/bin/ref-verify.mjs run --tree <树> --plan <ref-plan.json>`：参考实现能过、错误实现会败；E1c。
 - `node .ai/bin/contract-matrix.mjs`：契约缺口；E2 动作 8c。
 - `node .ai/bin/integration-head.mjs`：交付分支当前头是否可信为绿；E3、F1 开跑前。
-<!--@local-->
-- `node .ai/bin/integration-proof.mjs <合并提交号>`：上游合并的集成结果；F1 派下游板块前。
-<!--@/local-->
 - `node .ai/bin/waivers-check.mjs --gate f1`：没有未关闭的开跑前豁免；F1 开跑前。
 - `node .ai/bin/debt.mjs check --gate F2 --full`：审查遗留是否阻断；F2（G2 换 `--gate G2`）。
 - `node .github/scripts/release-preview.mjs --pr <编号>`：PR 会认成哪一类、缺什么证据；合维护类 PR 前。
@@ -360,14 +289,8 @@
 - 板块不改受保护路径；公共改动走地基修订或 `main` 维护。
 - 分支名按第 3 项的类别起。
 - D3 只核对和实例化已有的脚本、提示词和工作流，不从零重写。
-<!--@cloud-->
 - 执行器是 Cezar，沿用 `.ai/cezar/workflows/` 的四张图和提交服务。
 - 密钥落点按本机、服务器环境文件、Vercel Preview、GitHub Secrets 写。
-<!--@/cloud-->
-<!--@local-->
-- 执行器是 `/goal`，沿用 `.ai/goals/` 的目标文件；一次只做一个任务。
-- 密钥落点按本机、执行副本环境、Vercel Preview、GitHub Secrets 写。
-<!--@/local-->
 
 ## 手册核对
 

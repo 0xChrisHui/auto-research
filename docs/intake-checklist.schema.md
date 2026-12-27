@@ -57,20 +57,11 @@ python3 -I .ai/bin/intake_md.py docs/intake-checklist.json
 | 键 | 落点 |
 |---|---|
 | `local_env_local` | 本机 `.env.local` |
-<!--@cloud-->
 | `server_env_file` | 服务器环境文件或服务配置 |
-<!--@/cloud-->
-<!--@local-->
-| `server_env_file` | 执行副本环境（本地版：执行副本的 `.env.local`，以及启动 `/goal` 的终端环境变量；云端版：服务器环境文件或服务配置） |
-<!--@/local-->
 | `vercel_preview` | Vercel Preview |
 | `github_repo_secrets` | GitHub 仓库级 Secrets |
 | `github_repo_variables` | GitHub 仓库级 Actions 变量（不是密钥；工作流里写作 `vars.名字`） |
 | `github_environment_db_admin` | GitHub Environment `db-admin`（目前唯一接受的 Environment） |
-<!--@local-->
-
-`server_env_file` 这个键名为兼容机器接口而保留。本方案里它指"跑 `/goal` 的那一侧"：执行副本的 `.env.local`，由脚本从本机 `.env.local` 复制。
-<!--@/local-->
 
 每个键的值是**变量名数组**，变量名只能是大写字母、数字、下划线。**绝不写密钥值。** 不是环境变量的凭据（AI 命令行登录、机器账号登录）用大写的逻辑名代表，如 `AGENT_CLI_LOGIN`，并在 `notes` 说明。
 
@@ -133,12 +124,7 @@ python3 -I .ai/bin/intake_md.py docs/intake-checklist.json
 | R5 | 生产和不可逆项只放 `manual_only`，不带落点（名字可写在 `covers` 里）、不带 `verify_step`，`unattended_use` 必须为 `false` | 手册 3.6 节、P-C4-intake |
 | R6 | 证据和文本字段不得含令牌形串 | 本文第 7 节 |
 | R7 | GitHub 机器账号令牌的 `credential_scopes` 不得含 `workflow`；落点里出现 `MACHINE_ACCOUNT_TOKEN` 或 `GH_TOKEN` 时必须声明 `credential_scopes` | 附录 B.7 |
-<!--@cloud-->
 | R8 | 机器账号令牌、AI 命令行登录、Cezar 口令、通知令牌与 `chat_id`（逻辑名 `MACHINE_ACCOUNT_TOKEN`、`GH_TOKEN`、`AGENT_CLI_LOGIN`、`CEZAR_SERVICE_PASSPHRASE`、`NOTIFY_BOT_TOKEN`、`NOTIFY_CHAT_ID`）只能放 `server_env_file` | 附录 B.7 |
-<!--@/cloud-->
-<!--@local-->
-| R8 | 机器账号令牌、AI 命令行登录（逻辑名 `MACHINE_ACCOUNT_TOKEN`、`GH_TOKEN`、`AGENT_CLI_LOGIN`），以及云端版才有的 Cezar 口令、通知令牌与 `chat_id`（`CEZAR_SERVICE_PASSPHRASE`、`NOTIFY_BOT_TOKEN`、`NOTIFY_CHAT_ID`，本地版用不到）只能放 `server_env_file` | 附录 B.7 |
-<!--@/local-->
 | R9 | `VERCEL_AUTOMATION_BYPASS_SECRET` 只能放 `github_repo_secrets` | 附录 B.7 |
 | R10 | 禁止落点必须含 `git_repository`；列为禁止的落点不得有变量 | 本文第 4 节 |
 | R11 | 格式：UTF-8 无 BOM、无重复键、无换行等控制字符、`id` 唯一 | 本文 |
@@ -149,10 +135,6 @@ python3 -I .ai/bin/intake_md.py docs/intake-checklist.json
 
 R8、R9 靠变量名识别，所以请使用上表的约定名；换了名字就不受这两条保护。
 
-<!--@local-->
-本方案没有机器账号，也没有 Cezar 口令和通知令牌：R7 和 R8 里涉及它们的部分不会触发，保留它们是为了和 JSON Schema 一致（Schema 是机器接口，不随本方案改动）。
-
-<!--@/local-->
 ## 9. 如何扩展
 
 新增冒烟类型、新增 Environment 或放宽任一规则，都要同时改 Schema、`.ai/bin/validate_intake.py` 和本文，并在模板的源仓库里重跑 `tools/preflight/tests/` 下的正反例。**不要让干活 agent 顺手改这些文件**：它们是清单的"尺子"。板块 PR 改它们过不了守卫；确需改尺子的 PR 按改护栏处理：极简、标准档由另一模型家族按更严的清单审查（重点看有没有放松检查），通过后经 `bash .ai/bin/merge-pr.sh <编号>` 合并，高保障档由你合。`main` 锁住之前没有守卫，C4、D1 完成标准里的"尺子核对"负责发现改动。

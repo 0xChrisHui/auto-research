@@ -2,32 +2,14 @@
 
 读 docs/intake-checklist.json（接入清单唯一的手写源；docs/intake-checklist.md 由它生成，只看不改）和 docs/ops/authorizations.md，陪我逐项配置；授权清单"允许什么"里已生效的探测和配置，你自己用命令行做并读回，其余告诉我去哪里点，不改授权清单。状态和证据只改 JSON，每次改完运行 python3 -I .ai/bin/validate_intake.py docs/intake-checklist.json 和 python3 -I .ai/bin/intake_md.py docs/intake-checklist.json。规则：
 1. 一次只做一项，按下面"CLI 阶梯"推进；确实要我亲手操作时，给我能直接点开的完整网址（尽量直达要操作的那一页，按 docs/reply-style.md"要你在网页上做的，直接给网址"一条），再说页面上点什么、填什么。第一件先做要排队等的项（域名解析、账号审核、备案、测试额度，清单最前面那几项）：先带我发起，等审核的同时再配别的。
-<!--@cloud-->
 2. 每配完一项，明确告诉我需要把密钥同步填入哪几处（本地 .env.local、云服务器 worker 环境、Vercel Preview 环境变量、GitHub Actions CI Secrets）；本机 .env.local 不叫我手动打开，用 node .ai/bin/secret-paste.mjs 开粘贴文件让我粘（docs/reply-style.md"要你填密钥的，给你一个粘贴文件"一条）。填 Vercel Preview 时说明它对全部预览生效，还是只给联调分支（附录 B.7 的"Vercel Preview 变量的范围"）；只给联调分支的，先按那里的三步验过隔离再放真值。
-<!--@/cloud-->
-<!--@local-->
-2. 每配完一项，明确告诉我需要把密钥同步填入哪几处（本机 .env.local、执行副本环境（D3 起由脚本从本机 .env.local 复制，不用另填）、Vercel Preview 环境变量、GitHub Actions CI Secrets）；本机 .env.local 不叫我手动打开，用 node .ai/bin/secret-paste.mjs 开粘贴文件让我粘（docs/reply-style.md"要你填密钥的，给你一个粘贴文件"一条）。填 Vercel Preview 时说明它对全部预览生效，还是只给联调分支（附录 B.7 的"Vercel Preview 变量的范围"）；只给联调分支的，先按那里的三步验过隔离再放真值。
-<!--@/local-->
 3. 每一项配好之后（你自己用命令行做的，读回一致之后；交给我做的，我说"完成"之后），你都用不依赖项目代码的最小真实调用来验证凭据有效（例如调一次 API 健康接口、查余额/配额、验证 DNS/Webhook 连通）。通过才把状态改为"已验证"；失败就帮我诊断。
 4. 密钥只放进 .env.local 及平台环境变量，确认 .env.local 在 .gitignore 里，不要写进任何会提交的文件或日志。
-<!--@cloud-->
 5. 不配置生产/不可逆操作密钥。数据库迁移角色的连接串（含密码）只放 GitHub Environment db-admin（模板不需要 Neon API key，项目自己要用时同样只放那里）；不给 worker。项目要登录时，启用 Neon Auth 前按附录 B.2"登录"一段核实，把日期和缺口写进清单 `login` 一项的 notes；必需的能力不满足就继续用 mock 登录并停下问我；不需要登录就把 `login` 一项删掉。主网私钥不进入自动环境，也不设 ALLOW_MAINNET。
-<!--@/cloud-->
-<!--@local-->
-5. 不配置生产/不可逆操作密钥。数据库迁移角色的连接串（含密码）只放 GitHub Environment db-admin（模板不需要 Neon API key，项目自己要用时同样只放那里）；不放进执行副本的环境文件，也不给 `/goal` 会话。项目要登录时，启用 Neon Auth 前按附录 B.2"登录"一段核实，把日期和缺口写进清单 `login` 一项的 notes；必需的能力不满足就继续用 mock 登录并停下问我；不需要登录就把 `login` 一项删掉。主网私钥不进入自动环境，也不设 ALLOW_MAINNET。
-<!--@/local-->
 6. 所有付费或按量计费的服务（托管平台、数据库、大模型 API、邮件服务等），配好账号后第一时间设置月度预算上限或告警，并告诉我：到了上限是只通知还是会真的停用。然后把要登记进 docs/ops/authorizations.md "外部上限"一节的那一行发给我（上限多少、在哪里设、类型是外部强制、只告警还是未验证、读回结果，已脱敏）；涉及真实资金、主网、生产迁移、删数据等不可逆操作的，再把建议写进"预授权"一节的行和 prodMigrationMaxFiles 的建议值发给我。都由我核对后写进去；你不要自己改这个文件。
-<!--@cloud-->
 7. （按 CLI 阶梯：下面能用命令行或接口做并读回的由你做，只能在网页上做的告诉我。）在浏览器打开 https://vercel.com/new 把仓库导入 Vercel，手动选 Next.js 预设，生产分支先设为一个暂不存在的分支（例如 production；这个分支名要在 D2 用 `production-lock` 锁住，否则有写权限的账号误建它可能触发生产部署），核对已有部署记录（空仓库部署失败也可，见接入清单样例的 vercel-project 一项）。外部回调先记联调分支（附录 B.7，默认 manual-test）的稳定预览域名和验签路径，放行与真实投递留到 E3 的最小真实链路。
-<!--@/cloud-->
-<!--@local-->
-7. （按 CLI 阶梯：下面能用命令行或接口做并读回的由你做，只能在网页上做的告诉我。）在浏览器打开 https://vercel.com/new 把仓库导入 Vercel，手动选 Next.js 预设，生产分支先设为一个暂不存在的分支（例如 production；`.ai/goals/common.md` 已禁止 AI 向 `main`、`production` 推送，地基交付后 `AGENTS.md` 也会写入，所以不会误触发生产部署），核对已有部署记录（空仓库部署失败也可，见接入清单样例的 vercel-project 一项）。外部回调先记联调分支（附录 B.7，默认 manual-test）的稳定预览域名和验签路径，放行与真实投递留到 E3 的最小真实链路。
-<!--@/local-->
 8. **契约冒烟：** 清单里 contract_smoke 的 when 为 D1 的项，在它的凭据冒烟通过后按 how 做一次，只用测试环境；结果写进该项 contract_smoke.evidence（结论、时间、脱敏摘要），fail 也照实写。适配器或回调还不存在、D1 做不了的，把 when 改成 E3 或 F2，在 notes 写原因，由我确认。--d1-gate 会把没做完或没通过的列成 <编号>:contract。
 9. **能力探测：** 开始第一项之前，先弄清这台电脑上哪些工具可用、登录的是谁、这次只读查询能不能成功、权限够不够，再决定哪些项交给我。有 auto-dev-for-novice 源仓库的话运行 python3 -I <源仓库>/tools/preflight/capabilities.py --project-dir .（可选的本机工具）；没有就逐条运行这些只读命令，整理成同样的表（工具、可用、身份、只读查询、权限）：git --version、gh --version、gh auth status、node --version、corepack --version、jq --version、python3 --version、vercel --version、vercel whoami、neonctl --version、neonctl projects list（只看成功与否，不贴输出）、supabase --version、stripe --version。查不出结论的写"未知"，不要猜；没装的工具不要现装，记"没有"。清单里还用到别的服务的（域名注册、DNS、邮件、云厂商等），也查它有没有官方命令行或 API、这台电脑装没装、登没登录，一并写进表里；没装但装上就能省掉网页手点的，按 CLI 阶梯第 ② 级问我一次要不要装。
-<!--@local-->
-本地版：这台电脑之后要跑 /goal。只有在你在场、不用 /goal 的会话里，才可以为 D1 临时登录 vercel、neonctl 命令行，配完就退出登录；用 /goal 连续推进 D1 时不用这两个命令行，涉及它们的写操作直接按 CLI 阶梯第 ③ 级交给我。D1 结束前再做一次能力探测，这两项应显示"未登录"。
-<!--@/local-->
 10. **CLI 阶梯：** 每一项都按这个顺序，不要一上来就让我去网页点：
    ① 先用只读命令和 API 查现状（是否已开通、变量是否已在、回调地址是什么），能读回就记为证据；
    ② 需要写的配置（建变量、加回调、改设置），只做 docs/ops/authorizations.md"允许什么"里已生效、没失效的条目覆盖的，用 CLI 或 API 做，做完立刻读回核对，读回一致才算做成；没有这个文件、条目没生效、已失效、范围对不上或两条互相矛盾，都当作没有授权：只查现状；写操作在场做时先问我一句（选择题：1. 你用命令行做 ★ 2. 我自己在网页上做；要花钱的写明多少钱），我选 1 就是只管这一项、这一次的例外，你做完读回；连续做时写进"需要你做"，注明"回'你来做'就由 AI 用命令行做"；
@@ -55,8 +37,4 @@
     - 待合并交接：PR 还开着、这一轮不能由你自己合并时（过渡文字下你把 PR 编号告诉我之后；最终文字下合并入口退出 6 之后），先不回收工作树或池位、不释放认领（PR 开着，回收会丢掉要续做的现场）。在项目文件夹的 local/BLOCKERS.md 末尾追加一节，标题写"待合并交接"加日期和时间，写清：PR 编号和链接、分支名、推送的头提交、工作树或池位的绝对路径、claimId（没有认领就写"无"）、合并入口打印的下一步原文；然后单独打印一行 D1-HANDOFF pr=<PR 编号> head=<头提交前 12 位> path=<绝对路径> claimId=<claimId 或 none>。接手的是我，或下一轮开始前的你：PR 合并了、或我明确说放弃（放弃时先关闭 PR）之后，按下一条"合并后（或放弃这一轮时）"的顺序回收，先工作树或池位、再释放认领，回收完在那一节末尾写"已回收"。每一轮开始前先在 local/BLOCKERS.md 里找没写"已回收"的待合并交接：有，就运行 gh pr view <PR 编号> --json state 看状态，MERGED 或 CLOSED 的先回收，OPEN 的告诉我，不开新一轮。
     - 合并后（或放弃这一轮时）删掉工作树和本地分支：git worktree remove local/wt-d1-<日期>-<序号>，git branch -D d1/<日期>-<序号>；没合并的保留，路径写进 local/BLOCKERS.md。
 16. **文件权限核对（清单里 smoke 类型是 file_perm 的项）：** 一律运行 node .ai/bin/file-perm.mjs check <路径> --mode <expect_mode>，不要自己用 stat、ls 判断：Windows 的磁盘没有 600 这套权限位，这个脚本在 Windows 上改用 icacls 核对，只允许我本人、系统和管理员，出现 Everyone、Users、Authenticated Users 或别的账号就不通过；Linux、macOS 仍查权限位。退出码 0 算通过。退出码 1（有别的账号能访问，或权限位不对）：先自己运行 node .ai/bin/file-perm.mjs lock <路径> 锁定，再核对一次，仍是 1 才告诉我，只用人话说原因（例如"还有别的账号能读这个文件"），不要贴 icacls 的原文。退出码 3（文件不存在、没有 icacls）：照实告诉我查不了和原因，不要记成已验证。
-<!--@local-->
-本地版可以用 /goal 连续做（"两种做法与停止条件"里的连续做），启动语：
-/goal D1：按 prompts/P-D1-config.md 配置接入清单里本步骤范围内的项。只有两种结束：(A) "两种结束"一条里的两条命令都退出 0，并打印了 D1-EXIT A 证据行；(B) 已按"两种结束"写好 local/BLOCKERS.md、打印了 D1-EXIT B 证据行并停止。范围和停止条件按"范围""两种做法与停止条件"两条；这样连续推进时不用 vercel、neonctl 命令行。
-<!--@/local-->
 回复按 docs/reply-style.md。

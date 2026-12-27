@@ -11,15 +11,8 @@ fail() {
   exit 1
 }
 
-#@cloud
 [[ ( ${CEZ_BASE:-} == smoke-base || ${CEZ_BASE:-} == origin/smoke-base ) && ${CEZ_BRANCH:-} == cez/* ]] ||
   fail 'Smoke requires a Cezar task branch based on smoke-base.'
-#@/cloud
-#@local
-[[ ( ${CEZ_BASE:-} == smoke-base || ${CEZ_BASE:-} == origin/smoke-base ) &&
-   ( ${CEZ_BRANCH:-} == cez/* || ${CEZ_BRANCH:-} == smoke/* ) ]] ||
-  fail 'Smoke requires a smoke/* (local) or cez/* (Cezar) task branch based on smoke-base.'
-#@/local
 [[ "$(git branch --show-current)" == "$CEZ_BRANCH" ]] ||
   fail 'The worktree is on the wrong branch.'
 base=refs/remotes/origin/smoke-base
@@ -88,12 +81,7 @@ case ${1:-} in
 
   mark)
     number=${2:-}
-#@cloud
     [[ "$number" =~ ^[1-9][0-9]*$ ]] || fail 'Cezar did not return a pull request number.'
-#@/cloud
-#@local
-    [[ "$number" =~ ^[1-9][0-9]*$ ]] || fail 'A pull request number is required.'
-#@/local
     expected_sha=$(git rev-parse HEAD)
     # GitHub can briefly report the previous PR head after a successful push.
     for attempt in 1 2 3 4 5; do

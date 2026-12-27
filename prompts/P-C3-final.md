@@ -11,12 +11,7 @@
 7. 运行期间无人在场，计划里不能出现需要我临时决定的事项。
 8. 板块 0 里附录 B 的每一项护栏，都写成"谁来装、怎么证明装好了"（E2、E3）。数据库迁移由你从 main 手动触发 migrate.yml，填入确认过的提交号（附录 B.5）。
 9. 验收标准里的按钮、文字等界面名称（如"订阅"按钮）先写进计划，由地基锁进验收测试。
-<!--@cloud-->
 10. 生成 docs/modules.json 初版，列出板块 ID（小写英文加短横线）、依赖、可改路径。可写路径里只有 `*`（不跨 `/`）和 `**`（任意层目录）是通配，其余字符按字面比较；Next 的 `[region]`、`(legal)`、`[...slug]`、`@slot` 这类目录照原样写。写完用 `node .github/scripts/path-pattern.mjs owners docs/modules.json <几条带括号的真实路由文件和共享入口>` 确认每条只归一个板块。板块有自己的表时，可改路径加上迁移目录里本板块名下的文件（迁移目录见附录 B.2，例如 db/migrations/*_<板块ID>_*.sql）。C3 处理完评审再重新生成。格式是 {"modules":[{"id":"foundation","dependsOn":[],"writablePaths":["…"]},{"id":"<板块ID>","dependsOn":["foundation"],"writablePaths":["src/features/<板块ID>/**","docs/decisions/<板块ID>.md"],"estimate":{"lockedTests":12,"files":30}}]}，必须含 id 为 foundation 且 dependsOn 为空的一项，每项 writablePaths 非空且含该板块的 docs/decisions/<板块ID>.md（守卫只放行列出的路径），写完用 node .ai/bin/check-modules.mjs docs/modules.json 自检。
-<!--@/cloud-->
-<!--@local-->
-10. 生成 docs/modules.json 初版，列出板块 ID（小写英文加短横线）、依赖、可改路径（须含该板块的 docs/decisions/<板块ID>.md：守卫只放行列出的路径）；格式是 {"modules":[{"id":"foundation","dependsOn":[],"writablePaths":["…"]},{"id":"<板块ID>","dependsOn":["foundation"],"writablePaths":["src/features/<板块ID>/**","docs/decisions/<板块ID>.md"],"estimate":{"lockedTests":12,"files":30}}]}，必须含 id 为 foundation 且 dependsOn 为空的一项，每项 writablePaths 非空（守卫只放行这里列出的路径），写完用 node .ai/bin/check-modules.mjs docs/modules.json 自检。可写路径里只有 `*`（不跨 `/`）和 `**`（任意层目录）是通配，其余字符按字面比较；Next 的 `[region]`、`(legal)`、`[...slug]`、`@slot` 这类目录照原样写。写完用 `node .github/scripts/path-pattern.mjs owners docs/modules.json <几条带括号的真实路由文件和共享入口>` 确认每条只归一个板块。板块有自己的表时，可改路径加上迁移目录里本板块名下的文件（迁移目录见附录 B.2，例如 db/migrations/*_<板块ID>_*.sql）。C3 处理完评审再重新生成。
-<!--@/local-->
 11. 跨板块依赖逐条写清：计划里单列"跨板块依赖"一节，每条一个稳定编号（W-01、W-02……），写明提供入口（文件、接口或表）、消费者（哪个板块的哪条验收）、查权限用的身份、最小合成输入、持久化结果（写到哪、谁能读）和拒绝结果（无权或输入不对时返回什么）；每条验收标准后面写"所需的跨板块条件：[无，或 W- 编号]"。依赖只在上游板块已交付、且它的契约验过时放行；验过的回执记在 docs/field-notes.md 一行（W- 编号、上游提交号、用了真实还是合成样本、结果、谁核对）。还没有实现或要真实服务才能验的，写明在哪个窗口验（D1、E3 或 F2）。
 12. 涉及外部服务的板块（含地基里的适配器和 Mock），按 docs/provider-variants.md 写：每一行的期望（接受、拒绝或降级）都要有对应的离线测试，适配器解析与 Mock 响应都用 C4 补的合成样例；其中"只按主形状写的旧解析会失败"的样例必须进测试，写明修正后正例、反例各自的期望。标了"外部契约待验"的服务，在相关板块的验收标准里写明哪些步骤要到表里的真实核对时点才能确认。
 13. 如果有外部展示截止（演示、发布会等），单列一节"展示冲刺"：截止时间；展示范围；文件白名单（只列公共图片、消息文件、主题变量、页面外层，写到具体目录或文件）；会碰到哪些板块的业务逻辑、各自拆成哪个板块的返修。白名单之外的不进展示冲刺。没有展示截止就写"无"。

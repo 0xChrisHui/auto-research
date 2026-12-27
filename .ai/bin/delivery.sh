@@ -152,30 +152,14 @@ case "$action" in
       fail 'Could not update the delivery draft.'
     ;;
   log)
-#@cloud
     project=${CEZ_PROJECT_ID:-}
     run=${CEZ_RUN_ID:-}
     [[ "$project" =~ ^[A-Za-z0-9_-]{1,100}$ && "$run" =~ ^[A-Za-z0-9_-]{1,100}$ ]] || fail 'Missing run identity.'
-#@/cloud
-#@local
-    root=$(git rev-parse --show-toplevel) || fail 'Not inside a repository.'
-#@/local
     umask 077
-#@cloud
     directory="$HOME/cezar-logs/$project"
-#@/cloud
-#@local
-    directory="$root/local/batch"
-#@/local
     mkdir -p "$directory"
-#@cloud
     printf -- '- %s · %s · %s · Cezar %s。交付未能确认，详见运行事件和 %s。\n' \
       "$(date -u +'%FT%TZ')" "$item" "$(mode)" "$run" "$note" >>"$directory/blocker-log.md"
-#@/cloud
-#@local
-    printf -- '- %s · %s · %s · 交付未能确认，详见 %s。\n' \
-      "$(date -u +'%FT%TZ')" "$item" "$(mode)" "$note" >>"$directory/blocker-log.md"
-#@/local
     ;;
   notify)
     value=$(mode "${3:-}") || exit 1

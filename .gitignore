@@ -11,12 +11,7 @@ coverage/
 playwright-report/
 test-results/
 
-#@cloud
 # 本机工具状态（Cezar 等）
-#@/cloud
-#@local
-# 本机工具状态（云端版 Cezar 的遗留名；本地版的运行产物放在 /local/）
-#@/local
 .cezar-*
 
 # AI 工具的本机私有设置

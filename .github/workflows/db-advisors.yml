@@ -8,12 +8,7 @@ permissions:
   contents: read
 jobs:
   security:
-#@cloud
     if: github.ref == 'refs/heads/main'
-#@/cloud
-#@local
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.DB_ADVISORS_ENABLED == 'true')
-#@/local
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: db-admin

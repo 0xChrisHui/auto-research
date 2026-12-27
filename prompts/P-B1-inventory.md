@@ -2,9 +2,6 @@
 
 盘点这个仓库里模板已经带来的东西，写成 docs/template-inventory.md。只按仓库里的实际文件写（先运行 git ls-files 和 cat .ai/executor），不要凭手册的描述推断；手册和实际文件不一致的，两边都写出来。
 1. 执行器：.ai/executor 的内容（cloud 或 local）。
-<!--@unset-->
-   没有这个文件是正常的，记"未定型（C2 末尾再选开发方式）"：第 2 项把两版的文件都列出，按 .ai/executor.json 的 cloud_only、local_only 标明属于哪一版；第 3 到 5 项里两版不一样的，两种都写。
-<!--@/unset-->
 2. 文件：按 .ai/、.github/、docs/、prompts/ 和根目录分组，每个文件一行写用途（.github/scripts/test/ 整个目录只写一行：模板自测，给维护模板的人用，不运行）；.ai/bin/ 下每个脚本单列，写明做什么、谁调用它。D3 以后只核对和实例化这些文件，不从零重写。
 3. 约定（每条写出处文件）：
    - docs/modules.json：现有校验器（node .ai/bin/check-modules.mjs docs/modules.json，和 GitHub 守卫用同一个函数）检查的字段是 id、dependsOn、writablePaths，要求有 id 为 foundation 且 dependsOn 为空的一项、没有循环依赖、每项 writablePaths 非空；每个业务板块的 writablePaths 还要含它的 docs/decisions/<板块ID>.md（守卫只放行列出的路径，板块会写这个决策文件）。别的字段校验器不看（`estimate` 除外：每个业务板块要有，`lockedTests`、`files` 都是整数，不超过 30 个用例和 60 个文件，超限要写 `oversizeReason`；`check-modules.mjs` 读它核对，见 C3），计划要加字段时写明谁读它。
