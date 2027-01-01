@@ -38,7 +38,7 @@ describe("云端图：module-delivery.yaml", { skip: skipUnless(MODULE_GRAPH) },
     const at = lines.findIndex((line) => line === '  - id: "review"');
     assert.ok(at >= 0);
     assert.equal(lines[at + 1], '    type: "check"');
-    assert.match(lines[at + 2], /command: "node \.ai\/bin\/review-run\.mjs review '\{\{nodes\.pr\.number\}\}' --author openai"/);
+    assert.match(lines[at + 2], /command: "node \.ai\/bin\/review-run\.mjs review '\{\{nodes\.pr\.number\}\}' --author anthropic"/);
   });
   test("三个 if 节点的条件是 review.exitCode 等于 10、11、12", () => {
     for (const [id, value] of [["review_changes", 10], ["review_human", 11], ["review_escalate", 12]]) {
@@ -62,7 +62,7 @@ describe("云端图：module-delivery.yaml", { skip: skipUnless(MODULE_GRAPH) },
     assert.ok(!text.includes("{ from: review_changes.true, to: retry }"));
     for (const edge of REPRO_EDGES) assert.equal(count(text, edge), 1, edge);
     assert.match(text, /id: "repro_check"\n    type: "check"\n    command: "node \.ai\/bin\/review-run\.mjs repro '\{\{nodes\.pr\.number\}\}'"/);
-    assert.match(text, /id: "arbitrate"\n    type: "check"\n    command: "node \.ai\/bin\/review-run\.mjs arbitrate '\{\{nodes\.pr\.number\}\}' --author openai"/);
+    assert.match(text, /id: "arbitrate"\n    type: "check"\n    command: "node \.ai\/bin\/review-run\.mjs arbitrate '\{\{nodes\.pr\.number\}\}' --author anthropic"/);
     assert.match(text, /id: "disputes"\n    type: "loop"\n    max: 2/);
     for (const [id, ref, value] of [["repro_disputed", "repro_check", 10], ["arbitrate_dismissed", "arbitrate", 10], ["arbitrate_exhausted", "arbitrate", 11]]) {
       assert.ok(text.includes(`  - id: "${id}"\n    type: "if"\n    condition: {"kind":"output","ref":"${ref}.exitCode","op":"equals","value":${value}}`), id);
@@ -82,10 +82,10 @@ describe("云端图：foundation-delivery.yaml", { skip: skipUnless(FOUNDATION_G
     assert.ok(!text.includes("{ from: review_changes.true, to: retry }"));
     for (const edge of REPRO_EDGES) assert.equal(count(text, edge), 1, edge);
     assert.ok(text.includes('command: "node .ai/bin/review-run.mjs repro --local-commit"'));
-    assert.ok(text.includes('command: "node .ai/bin/review-run.mjs arbitrate --local-commit --author openai"'));
+    assert.ok(text.includes('command: "node .ai/bin/review-run.mjs arbitrate --local-commit --author anthropic"'));
   });
   test("review 是检查节点：--local-commit；handoff 之后 submit-local，失败转 prepare_blocked", () => {
-    assert.match(text, /id: "review"\n    type: "check"\n    command: "node \.ai\/bin\/review-run\.mjs review --local-commit --author openai"/);
+    assert.match(text, /id: "review"\n    type: "check"\n    command: "node \.ai\/bin\/review-run\.mjs review --local-commit --author anthropic"/);
     assert.match(text, /command: "node \.ai\/bin\/review-run\.mjs submit-local '\{\{nodes\.pr\.number\}\}'"/);
     assert.equal(count(text, "{ from: handoff.pass, to: submit_review }"), 1);
     assert.equal(count(text, "{ from: submit_review.pass, to: notify }"), 1);

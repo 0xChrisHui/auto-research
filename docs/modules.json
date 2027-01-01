@@ -1,0 +1,321 @@
+{
+  "modules": [
+    {
+      "id": "foundation",
+      "dependsOn": [],
+      "writablePaths": [
+        "src/lib/**",
+        "src/components/**",
+        "src/app/layout.tsx",
+        "src/app/globals.css",
+        "src/app/providers.tsx",
+        "src/app/error.tsx",
+        "src/app/not-found.tsx",
+        "src/app/favicon.ico",
+        "src/app/page.tsx",
+        "src/app/login/**",
+        "src/app/status/**",
+        "src/app/budget/**",
+        "src/app/debug/**",
+        "src/app/api/health/**",
+        "src/app/api/debug/**",
+        "src/app/api/uploads/**",
+        "src/app/api/auth/**",
+        "src/middleware.ts",
+        "src/proxy.ts",
+        "src/features/foundation/**",
+        "src/features/topics/jobs.ts",
+        "src/features/collect/jobs.ts",
+        "src/features/sources/jobs.ts",
+        "src/features/feeds/jobs.ts",
+        "src/features/member-sites/jobs.ts",
+        "src/features/assess/jobs.ts",
+        "src/features/library/jobs.ts",
+        "src/features/access/jobs.ts",
+        "src/features/radar/jobs.ts",
+        "src/features/notes/jobs.ts",
+        "src/features/strategy/jobs.ts",
+        "src/features/lab/jobs.ts",
+        "src/features/kit/jobs.ts",
+        "public/**",
+        "db/seed.sql",
+        "db/migrations/*_foundation_*.sql",
+        "e2e/acceptance/**",
+        "e2e/support/**",
+        "e2e/fixtures/**",
+        "e2e/features/foundation/**",
+        "scripts/**",
+        "ops/**",
+        "stage0/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "tsconfig.json",
+        "next-env.d.ts",
+        "next.config.ts",
+        "eslint.config.mjs",
+        "vitest.config.ts",
+        "vitest.setup.ts",
+        "playwright.config.ts",
+        "postcss.config.mjs",
+        "components.json",
+        "vercel.json",
+        ".secretlintrc.json",
+        ".secretlintignore",
+        ".npmrc",
+        ".env.example",
+        ".gitignore",
+        ".gitattributes",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "DESIGN.md",
+        "README.md",
+        "docs/decisions/foundation.md",
+        "docs/wiring.md",
+        "docs/stage0-report.md"
+      ]
+    },
+    {
+      "id": "topics",
+      "dependsOn": [
+        "foundation"
+      ],
+      "writablePaths": [
+        "src/features/topics/**",
+        "src/features/topics/jobs.ts",
+        "src/app/topics/**",
+        "research/_template/**",
+        "e2e/features/topics/**",
+        "db/migrations/*_topics_*.sql",
+        "docs/decisions/topics.md"
+      ],
+      "estimate": {
+        "lockedTests": 6,
+        "files": 40
+      }
+    },
+    {
+      "id": "collect",
+      "dependsOn": [
+        "foundation"
+      ],
+      "writablePaths": [
+        "src/features/collect/**",
+        "src/features/collect/jobs.ts",
+        "e2e/features/collect/**",
+        "db/migrations/*_collect_*.sql",
+        "docs/decisions/collect.md"
+      ],
+      "estimate": {
+        "lockedTests": 8,
+        "files": 50
+      }
+    },
+    {
+      "id": "sources",
+      "dependsOn": [
+        "collect"
+      ],
+      "writablePaths": [
+        "src/features/sources/**",
+        "src/features/sources/jobs.ts",
+        "src/app/people/**",
+        "e2e/features/sources/**",
+        "db/migrations/*_sources_*.sql",
+        "docs/decisions/sources.md"
+      ],
+      "estimate": {
+        "lockedTests": 4,
+        "files": 50
+      }
+    },
+    {
+      "id": "feeds",
+      "dependsOn": [
+        "collect"
+      ],
+      "writablePaths": [
+        "src/features/feeds/**",
+        "src/features/feeds/jobs.ts",
+        "e2e/features/feeds/**",
+        "db/migrations/*_feeds_*.sql",
+        "docs/decisions/feeds.md"
+      ],
+      "estimate": {
+        "lockedTests": 5,
+        "files": 40
+      }
+    },
+    {
+      "id": "member-sites",
+      "dependsOn": [
+        "collect",
+        "access"
+      ],
+      "writablePaths": [
+        "src/features/member-sites/**",
+        "src/features/member-sites/jobs.ts",
+        "e2e/features/member-sites/**",
+        "docs/decisions/member-sites.md"
+      ],
+      "estimate": {
+        "lockedTests": 3,
+        "files": 25
+      }
+    },
+    {
+      "id": "assess",
+      "dependsOn": [
+        "foundation"
+      ],
+      "writablePaths": [
+        "src/features/assess/**",
+        "src/features/assess/jobs.ts",
+        "src/app/claims/**",
+        "e2e/features/assess/**",
+        "db/migrations/*_assess_*.sql",
+        "docs/decisions/assess.md"
+      ],
+      "estimate": {
+        "lockedTests": 8,
+        "files": 57
+      }
+    },
+    {
+      "id": "library",
+      "dependsOn": [
+        "foundation"
+      ],
+      "writablePaths": [
+        "src/features/library/**",
+        "src/features/library/jobs.ts",
+        "src/app/page.tsx",
+        "src/app/items/**",
+        "src/app/feed/**",
+        "src/app/export/**",
+        "e2e/features/library/**",
+        "db/migrations/*_library_*.sql",
+        "docs/decisions/library.md"
+      ],
+      "estimate": {
+        "lockedTests": 10,
+        "files": 50
+      }
+    },
+    {
+      "id": "access",
+      "dependsOn": [
+        "foundation"
+      ],
+      "writablePaths": [
+        "src/features/access/**",
+        "src/features/access/jobs.ts",
+        "src/app/api/v1/[...path]/route.ts",
+        "src/app/settings/**",
+        "src/cli/**",
+        "e2e/features/access/**",
+        "db/migrations/*_access_*.sql",
+        "docs/decisions/access.md"
+      ],
+      "estimate": {
+        "lockedTests": 5,
+        "files": 30
+      }
+    },
+    {
+      "id": "radar",
+      "dependsOn": [
+        "assess"
+      ],
+      "writablePaths": [
+        "src/features/radar/**",
+        "src/features/radar/jobs.ts",
+        "src/app/radar/**",
+        "src/app/alerts/**",
+        "e2e/features/radar/**",
+        "db/migrations/*_radar_*.sql",
+        "docs/decisions/radar.md"
+      ],
+      "estimate": {
+        "lockedTests": 5,
+        "files": 45
+      }
+    },
+    {
+      "id": "notes",
+      "dependsOn": [
+        "library",
+        "access"
+      ],
+      "writablePaths": [
+        "src/features/notes/**",
+        "src/features/notes/jobs.ts",
+        "src/app/notes/**",
+        "e2e/features/notes/**",
+        "db/migrations/*_notes_*.sql",
+        "docs/decisions/notes.md"
+      ],
+      "estimate": {
+        "lockedTests": 6,
+        "files": 30
+      }
+    },
+    {
+      "id": "strategy",
+      "dependsOn": [
+        "topics",
+        "collect",
+        "assess"
+      ],
+      "writablePaths": [
+        "src/features/strategy/**",
+        "src/features/strategy/jobs.ts",
+        "src/app/strategy/**",
+        "e2e/features/strategy/**",
+        "db/migrations/*_strategy_*.sql",
+        "docs/decisions/strategy.md"
+      ],
+      "estimate": {
+        "lockedTests": 5,
+        "files": 40
+      }
+    },
+    {
+      "id": "lab",
+      "dependsOn": [
+        "assess",
+        "library",
+        "access"
+      ],
+      "writablePaths": [
+        "src/features/lab/**",
+        "src/features/lab/jobs.ts",
+        "src/app/lab/**",
+        "e2e/features/lab/**",
+        "db/migrations/*_lab_*.sql",
+        "docs/decisions/lab.md"
+      ],
+      "estimate": {
+        "lockedTests": 5,
+        "files": 40
+      }
+    },
+    {
+      "id": "kit",
+      "dependsOn": [
+        "topics",
+        "access"
+      ],
+      "writablePaths": [
+        "src/features/kit/**",
+        "src/features/kit/jobs.ts",
+        "kit/**",
+        "e2e/features/kit/**",
+        "docs/decisions/kit.md"
+      ],
+      "estimate": {
+        "lockedTests": 2,
+        "files": 30
+      }
+    }
+  ]
+}

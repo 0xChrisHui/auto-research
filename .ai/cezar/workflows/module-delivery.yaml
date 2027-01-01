@@ -12,7 +12,7 @@ nodes:
     command: "bash .ai/bin/pool.sh prepare ."
   - id: "implement"
     type: "agent"
-    runner: "codex"
+    runner: "claude"
     prompt: |
       {{task}}
 
@@ -58,7 +58,7 @@ nodes:
     command: "bash .ai/bin/infra-wait.sh 8"
   - id: "review"
     type: "check"
-    command: "node .ai/bin/review-run.mjs review '{{nodes.pr.number}}' --author openai"
+    command: "node .ai/bin/review-run.mjs review '{{nodes.pr.number}}' --author anthropic"
   - id: "review_changes"
     type: "if"
     condition: {"kind":"output","ref":"review.exitCode","op":"equals","value":10}
@@ -79,7 +79,7 @@ nodes:
     max: 2
   - id: "arbitrate"
     type: "check"
-    command: "node .ai/bin/review-run.mjs arbitrate '{{nodes.pr.number}}' --author openai"
+    command: "node .ai/bin/review-run.mjs arbitrate '{{nodes.pr.number}}' --author anthropic"
   - id: "arbitrate_dismissed"
     type: "if"
     condition: {"kind":"output","ref":"arbitrate.exitCode","op":"equals","value":10}
@@ -91,7 +91,7 @@ nodes:
     max: 2
   - id: "fix"
     type: "agent"
-    runner: "codex"
+    runner: "claude"
     prompt: |
       {{task}}
 
@@ -108,7 +108,7 @@ nodes:
     max: 3
   - id: "decide"
     type: "agent"
-    runner: "claude"
+    runner: "codex"
     verdicts: ["decided","must_human"]
     prompt: |
       {{task}}
@@ -147,7 +147,7 @@ nodes:
     command: "bash .ai/bin/delivery.sh mode module needs-human"
   - id: "writeup"
     type: "agent"
-    runner: "codex"
+    runner: "claude"
     prompt: |
       {{task}}
 
