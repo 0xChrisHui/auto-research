@@ -23,7 +23,7 @@ const arrayElement = new Map([
 
 export async function schemaTypes(client, schema) {
   const { rows } = await client.query(`
-    select c.table_name, c.column_name, c.data_type, c.udt_name, c.is_nullable, c.column_default, c.is_identity
+    select c.table_name, c.column_name, c.data_type, c.udt_name, c.is_nullable, c.column_default, c.is_identity, c.is_generated
     from information_schema.columns c
     join information_schema.tables t using (table_schema, table_name)
     where c.table_schema=$1 and t.table_type='BASE TABLE'
@@ -49,6 +49,11 @@ export async function schemaTypes(client, schema) {
           type = column.data_type === "USER-DEFINED" ? userDefined.get(column.udt_name) : scalar.get(column.data_type);
         }
         if (!type) throw new Error("Add the column type to the trusted type generator");
+        // Generated columns can be read but never written: PostgreSQL rejects an explicit value.
+        if (shape !== "Row" && column.is_generated === "ALWAYS") {
+          lines.push(`          ${JSON.stringify(column.column_name)}?: never;`);
+          continue;
+        }
         const nullable = column.is_nullable === "YES";
         const optional = shape === "Update" ||
           (shape === "Insert" && (nullable || column.column_default !== null || column.is_identity === "YES"));

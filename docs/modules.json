@@ -72,7 +72,7 @@
         "docs/decisions/foundation.md",
         "docs/wiring.md",
         "docs/stage0-report.md",
-        "docs/stage0-fixes/**"
+        "docs/stage0-fixes/*.md"
       ]
     },
     {
