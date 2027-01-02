@@ -6,6 +6,7 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { cleanup, fixtureDir, git, templateRoot } from "./helpers/shell-fixture.mjs";
+import { isTemplateRepo } from "./helpers/template-only.mjs";
 
 const ROOT = templateRoot();
 const { KEEP, GROUPS, classify, run } = await import(pathToFileURL(path.join(ROOT, ".ai", "bin", "slim.mjs")).href);
@@ -22,7 +23,8 @@ function walk(dir, base = dir, out = []) {
 
 describe("模板文件的归属", () => {
   // 已经是项目（有 docs/plan.md）时，项目自己的文件也在，这一组只在模板原样上核对。
-  const isTemplate = !existsSync(path.join(ROOT, "docs", "plan.md"));
+  // 模板原样：还在模板仓库里（定型时删掉另一版独有的文件，START.md 等就不在了），也还没有计划
+  const isTemplate = isTemplateRepo && !existsSync(path.join(ROOT, "docs", "plan.md"));
   const files = walk(ROOT);
 
   test("每个模板文件要么在三组之一，要么在 KEEP 里", { skip: !isTemplate && "不是模板原样" }, () => {
@@ -39,8 +41,8 @@ describe("模板文件的归属", () => {
     }
   });
 
-  test("五个工具和回复规范留下，脚本自己和手册删掉", () => {
-    for (const f of [".ai/bin/open-file.mjs", ".ai/bin/questionnaire-html.mjs", ".ai/bin/privacy_scan.py",
+  test("六个工具和回复规范留下，脚本自己和手册删掉", () => {
+    for (const f of [".ai/bin/open-file.mjs", ".ai/bin/questionnaire-html.mjs", ".ai/bin/annotate-html.mjs", ".ai/bin/privacy_scan.py",
       ".ai/bin/secret-paste.mjs", ".ai/bin/file-perm.mjs", "docs/reply-style.md"]) {
       assert.equal(classify(f), -1, f);
     }

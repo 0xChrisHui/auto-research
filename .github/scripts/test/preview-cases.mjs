@@ -48,6 +48,7 @@ function workflow(w, { env = {}, args } = {}) {
   const result = spawnSync(process.execPath, [script, ...(args ?? ["pr", w.head, w.base, w.row.head, String(w.number)])], {
     cwd: w.repo.dir, encoding: "utf8",
     env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, SAME_REPO: "true", GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary, ...env },
+    windowsHide: true,
   });
   const text = readFileSync(output, "utf8");
   const outputs = Object.fromEntries(text.split("\n").filter(Boolean).map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
@@ -72,6 +73,7 @@ function local(w, args, { routes = {}, pull, env = {}, artifacts = {} } = {}) {
       PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_REPOSITORY: REPO,
       FAKE_GH_ROUTES: join(dir, "routes.json"), FAKE_GH_ARTIFACTS: join(dir, "artifacts.json"), FAKE_GH_LOG: join(dir, "calls.log"), ...env,
     },
+    windowsHide: true,
   });
   let calls = [];
   try {
@@ -199,6 +201,7 @@ describe("工作流入口：pr <头SHA> <目标分支> <头分支> <PR编号>", 
     const w = world(row("普通板块：module 分支 squash"));
     const result = spawnSync(process.execPath, [script, "pr", w.head, w.base, w.row.head, "23"], {
       cwd: w.repo.dir, encoding: "utf8", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, SAME_REPO: "true" },
+      windowsHide: true,
     });
     assert.equal(result.status, 0, result.stderr);
   });

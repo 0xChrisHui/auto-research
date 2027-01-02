@@ -3,7 +3,7 @@
 //   node .ai/bin/slim.mjs --apply          删除，并在本地提交（不推送）
 //   --keep <路径>                           计划里还要用的模板文件或目录（目录以 / 结尾），可以给多次
 // 删的是三组：工作流和检查脚本（.github/）、批次开发和接入配置（.ai/ 和配置用的文档）、模板说明（手册、START.md、prompts/ 等）。
-// 留下：回复规范、项目文档（需求、档位、评审、变更单、实测记录）、README.md 和五个工具（打开文件、填写页、隐私扫描、密钥粘贴、权限核对）；
+// 留下：回复规范、项目文档（需求、档位、评审、变更单、实测记录）、README.md 和六个工具（打开文件、填写页、批注页、隐私扫描、密钥粘贴、权限核对）；
 // 项目自己写的文件（计划、问卷、代码等）一律不碰。
 // 只删 git 里已提交、而且没有未提交改动的文件，删掉的都能从 git 找回；有改动的跳过并列出来。
 // 没有 docs/plan.md（计划还没定稿）时不删。local/commit-auth.txt 写着"不允许"时只删除并暂存，不提交。
@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const KEEP = [
   "README.md", ".gitignore", ".gitattributes",
   "docs/changes.md", "docs/field-notes.md", "docs/reply-style.md", "docs/requirements.md", "docs/review-risks.md", "docs/tier.md",
-  ".ai/bin/open-file.mjs", ".ai/bin/questionnaire-html.mjs", ".ai/bin/privacy_scan.py",
+  ".ai/bin/open-file.mjs", ".ai/bin/questionnaire-html.mjs", ".ai/bin/annotate-html.mjs", ".ai/bin/privacy_scan.py",
   ".ai/bin/secret-paste.mjs", ".ai/bin/file-perm.mjs",
 ];
 
@@ -26,10 +26,10 @@ export const KEEP = [
 export const GROUPS = [
   { name: "工作流和检查脚本", paths: [".github/"] },
   { name: "批次开发和接入配置", paths: [
-    ".ai/",
+    ".ai/", ".claude/skills/cloud-progress/",
     "docs/intake-checklist.sample.json", "docs/intake-checklist.sample.md",
     "docs/intake-checklist.schema.json", "docs/intake-checklist.schema.md",
-    "docs/ops/authorizations.md", "docs/fix-entry.md", "docs/waivers.md",
+    "docs/ops/authorizations.md", "docs/fix-entry.md", "docs/waivers.md", "docs/review-scope.md",
   ] },
   { name: "模板说明", paths: [
     "START.md", "docs/workflow-manual.md", "docs/template-inventory.md",
@@ -59,7 +59,7 @@ function cleanEnv(env) {
 
 function makeGit(root, env) {
   return (args, input) => {
-    const r = spawnSync("git", args, { cwd: root, input, env: cleanEnv(env), maxBuffer: 64 * 1024 ** 2 });
+    const r = spawnSync("git", args, { cwd: root, input, env: cleanEnv(env), maxBuffer: 64 * 1024 ** 2, windowsHide: true });
     if (r.error) return { ok: false, out: "", err: String(r.error.message) };
     return { ok: r.status === 0, out: r.stdout.toString("utf8"), err: r.stderr.toString("utf8").trim() };
   };
@@ -154,7 +154,7 @@ export function run(argv, { root, env = process.env, platform = process.platform
     }
   }
   if (skippedLine) lines.push(skippedLine);
-  lines.push("下一步（AI 做）：README.md 还是模板介绍，改写成本项目的简短说明。");
+  lines.push("下一步（AI 做）：README.md 还是模板介绍的话，改写成本项目的简短说明；做完交给使用者之前，用 node .ai/bin/annotate-html.mjs render README.md --open 请使用者在批注页里看一次。");
   return { code: 0, message: lines.join("\n") };
 }
 

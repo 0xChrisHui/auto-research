@@ -101,7 +101,7 @@ function exportCopy(dir, { debt = "process.exit(0);\n" } = {}) {
     else cpSync(from, to);
   }
 }
-const selfCheck = (dir) => spawnSync(process.execPath, [join(dir, ".github/scripts/merge-gate.mjs"), "--self-check"], { encoding: "utf8", cwd: dir, env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot } });
+const selfCheck = (dir) => spawnSync(process.execPath, [join(dir, ".github/scripts/merge-gate.mjs"), "--self-check"], { encoding: "utf8", cwd: dir, env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, windowsHide: true });
 
 describe("② 实跑：只有清单里的文件时 --self-check 通过；少一项就被发现", () => {
   test("副本里 --self-check 退出 0、打印 merge-gate self-check ok", () => {
@@ -131,7 +131,7 @@ describe("② 实跑：只有清单里的文件时 --self-check 通过；少一�
   test("--self-check 不接受别的参数（退出 2）", () => {
     const dir = scratch("copy-usage");
     exportCopy(dir);
-    const result = spawnSync(process.execPath, [join(dir, ".github/scripts/merge-gate.mjs"), "--self-check", "--pr", "1"], { encoding: "utf8", cwd: dir });
+    const result = spawnSync(process.execPath, [join(dir, ".github/scripts/merge-gate.mjs"), "--self-check", "--pr", "1"], { encoding: "utf8", cwd: dir, windowsHide: true });
     assert.equal(result.status, 2);
   });
 });
@@ -168,6 +168,7 @@ describe("④ 债务门只用可信副本里的 debt.mjs，工作树里另放的
         env: {
           PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_REPOSITORY: "acme/shop", FAKE_GH_ROUTES: join(dir, "routes.json"), FAKE_GH_ARTIFACTS: join(dir, "artifacts.json"),
         },
+        windowsHide: true,
       });
       const out = JSON.parse(result.stdout);
       assert.equal(result.status, 1, result.stderr + result.stdout);
@@ -192,6 +193,7 @@ describe("④ 债务门只用可信副本里的 debt.mjs，工作树里另放的
       const result = spawnSync(process.execPath, ["--import", preload, join(copy, ".github/scripts/merge-gate.mjs"), "--pr", String(p.number)], {
         cwd: w.repo.dir, encoding: "utf8",
         env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_REPOSITORY: "acme/shop", FAKE_GH_ROUTES: join(dir, "routes.json"), FAKE_GH_ARTIFACTS: join(dir, "artifacts.json") },
+        windowsHide: true,
       });
       assert.equal(result.status, 0, result.stderr + result.stdout);
       assert.deepEqual(JSON.parse(result.stdout).decision, "allow");

@@ -258,6 +258,7 @@ after(() => cleanup.forEach(removeFixtureDir));
 function runMigrate(input, cwd = process.cwd()) {
   const output = execFileSync(process.execPath, ["--import", register, driver], {
     cwd, input: JSON.stringify(input), encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot },
+    windowsHide: true,
   });
   return JSON.parse(output.trim().split("\n").at(-1));
 }

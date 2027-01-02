@@ -91,7 +91,7 @@ export function readProbeSecret({ env = process.env, lstat = lstatSync, readFile
 
 export function defaultIo({ exec = execFileSync, env = process.env } = {}) {
   return {
-    gh: args => exec('gh', args, { encoding: 'utf8', timeout: 20000, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], env: scrubbedEnv(env) }),
+    gh: args => exec('gh', args, { encoding: 'utf8', timeout: 20000, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], env: scrubbedEnv(env), windowsHide: true }),
     fetch: (url, init) => fetch(url, init),
     secret: () => readProbeSecret({ env }),
   };

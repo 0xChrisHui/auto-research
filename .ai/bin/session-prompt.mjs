@@ -43,6 +43,7 @@ function defaultIo(cwd) {
     git: (args, dir = cwd) => execFileSync("git", ["-C", dir, ...args], {
       encoding: "utf8", timeout: 60000, maxBuffer: 16 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      windowsHide: true,
     }),
     exists: (path) => existsSync(path),
     read: (path) => readFileSync(path, "utf8"),
@@ -85,10 +86,9 @@ export function parseArgs(argv) {
 
 // ───────── 主副本与状态目录 ─────────
 
-// 本地执行副本在主副本的 local/run/（M7B-D05）：工作树根以 /local/run 结尾就去掉这一段；否则取 git worktree list 的第一条（主副本）。
+// 主副本是 git worktree list 的第一条（在池位里运行时也指向它）。
 export function mainCheckout(io, root) {
   const top = slash(root);
-  if (/\/local\/run$/.test(top)) return top.slice(0, -"/local/run".length);
   const first = io.git(["worktree", "list", "--porcelain"], root).split(/\r?\n/).find((line) => line.startsWith("worktree "));
   if (!first) throw refuse("读不出主副本的位置（git worktree list）");
   return slash(first.slice("worktree ".length).trim());

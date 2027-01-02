@@ -308,7 +308,7 @@ describe("pool.sh audit：只读盘点", { skip: skipReason() }, () => {
     assert.equal(cmds.length, 1 + 1 + 2, cmds.join("\n"));   // 池位 1 的 release、池外候选的备份并删除、两个可删分支（游离的池位 3 不再给 release）
     // 把 git worktree remove 那一行原样交给 bash -n -c：必须能解析
     for (const c of cmds) {
-      const r = spawnSync(bashPath(), ["-n", "-c", c], { encoding: "utf8", timeout: 30000 });
+      const r = spawnSync(bashPath(), ["-n", "-c", c], { encoding: "utf8", timeout: 30000, windowsHide: true });
       assert.equal(r.status, 0, `bash -n -c 解析失败：${c}\n${r.stderr}`);
     }
   });
@@ -377,6 +377,7 @@ describe("pool.sh audit：只读盘点", { skip: skipReason() }, () => {
     const exec = (cmd) => spawnSync(bashPath(), ["-c", cmd], {
       cwd: w.home, encoding: "utf8", timeout: 120000,
       env: { ...process.env, HOME: home, GIT_CEILING_DIRECTORIES: ceilingFor(w.dir), GIT_TERMINAL_PROMPT: "0" },
+      windowsHide: true,
     });
     let r = exec(parsed.cmds.find((c) => c.includes("git worktree remove")));
     assert.equal(r.status, 0, text(r));
@@ -416,7 +417,7 @@ describe("pool.sh audit：边角", { skip: skipReason() }, () => {
   test("git worktree list 读不出：退出 1、不输出盘点；其余照常", () => {
     const w = newWorld("audit-wtfail");
     try {
-      const probe = spawnSync(bashPath(), ["-c", "command -v git"], { encoding: "utf8", timeout: 30000 });
+      const probe = spawnSync(bashPath(), ["-c", "command -v git"], { encoding: "utf8", timeout: 30000, windowsHide: true });
       const realGit = probe.stdout.trim();
       assert.notEqual(realGit, "");
       const bin = path.join(w.dir, "gitbin");
@@ -516,6 +517,7 @@ describe("pool.sh audit：候选工作树的建议命令是 && 串起来的", { 
   const exec = (cmd, env = {}) => spawnSync(bashPath(), ["-c", cmd], {
     cwd: w.home, encoding: "utf8", timeout: 120000,
     env: { ...process.env, HOME: fakeHome, GIT_CEILING_DIRECTORIES: ceilingFor(w.dir), GIT_TERMINAL_PROMPT: "0", ...env },
+    windowsHide: true,
   });
   const archiveRoot = () => path.join(fakeHome, "cezar-archive");
   const commitIn = (dir) => git(dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--allow-empty", "-m", "盘点之后的提交");
@@ -618,7 +620,7 @@ describe("pool.sh audit：候选工作树的建议命令是 && 串起来的", { 
 
   test("备份期间 HEAD 变了（假 cp 在拷完之后提交一次）：不删，提示已备份的位置，退出非 0", () => {
     const c = candidate();
-    const probe = spawnSync(bashPath(), ["-c", "command -v cp"], { encoding: "utf8", timeout: 30000 });
+    const probe = spawnSync(bashPath(), ["-c", "command -v cp"], { encoding: "utf8", timeout: 30000, windowsHide: true });
     const realCp = probe.stdout.trim();
     assert.notEqual(realCp, "");
     const bin = path.join(w.dir, "cpbin");
@@ -641,7 +643,7 @@ describe("pool.sh audit：候选工作树的建议命令是 && 串起来的", { 
 
   // 假 cp：真 cp 拷完之后再执行一段 bash（模拟仍有进程在写被忽略的 local/）。
   function cpThen(extra) {
-    const probe = spawnSync(bashPath(), ["-c", "command -v cp"], { encoding: "utf8", timeout: 30000 });
+    const probe = spawnSync(bashPath(), ["-c", "command -v cp"], { encoding: "utf8", timeout: 30000, windowsHide: true });
     const realCp = probe.stdout.trim();
     assert.notEqual(realCp, "");
     const bin = path.join(w.dir, `cpbin-${++seq}`);

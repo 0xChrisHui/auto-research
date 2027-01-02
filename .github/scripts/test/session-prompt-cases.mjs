@@ -278,12 +278,12 @@ describe("SP-3 模板自检：分支号、提交号、没填的占位一律退�
 // ───────── 主副本与并行 ─────────
 
 describe("SP-4 主副本识别与并行会话", () => {
-  test("工作树根以 /local/run 结尾：去掉这一段，不查 worktree list", () => {
-    const result = run(["foundation-fix"], { top: "/work/proj/local/run" });
+  test("在池位里运行：取 worktree list 的第一条（主副本），提示词和状态页都落在主副本的 local/", () => {
+    const result = run(["foundation-fix"], { top: "/work/proj/local/pool/1", main: "/work/proj" });
     assert.equal(result.code, 0, result.err);
     assert.match(result.path, /^\/work\/proj\/local\/state\/prompts\//);
     assert.ok(result.text.includes("/work/proj/local/state/current.md"));
-    assert.ok(!result.w.calls.includes("worktree list --porcelain"));
+    assert.ok(result.w.calls.includes("worktree list --porcelain"));
   });
 
   test("普通工作树：取 worktree list 的第一条（主副本）", () => {
@@ -294,7 +294,7 @@ describe("SP-4 主副本识别与并行会话", () => {
   });
 
   test("mainCheckout：反斜杠与结尾斜杠都规整", () => {
-    assert.equal(mainCheckout({ git: () => "" }, "C:\\work\\proj\\local\\run\\"), "C:/work/proj");
+    assert.equal(mainCheckout({ git: () => "worktree C:\\work\\proj\\\nHEAD x\n" }, "C:\\work\\proj\\local\\pool\\2\\"), "C:/work/proj");
     const io = { git: () => "worktree D:\\main\\\nHEAD x\n" };
     assert.equal(mainCheckout(io, "D:/main/local/pool/1"), "D:/main");
   });
@@ -342,7 +342,7 @@ describe("SP-5 命令行：真脚本在 origin/main 有板块表的假仓库里�
   }
 
   const cli = (repo, args) => {
-    const result = spawnSync(process.execPath, [script, ...args], { cwd: repo.dir, encoding: "utf8", timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+    const result = spawnSync(process.execPath, [script, ...args], { cwd: repo.dir, encoding: "utf8", timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, windowsHide: true });
     return { code: result.status, out: result.stdout, err: result.stderr };
   };
 
@@ -355,7 +355,9 @@ describe("SP-5 命令行：真脚本在 origin/main 有板块表的假仓库里�
     assert.equal(readFileSync(path, "utf8"), rest.join("\n"));
     assert.ok(path.replaceAll("\\", "/").startsWith(repo.dir.replaceAll("\\", "/") + "/local/state/prompts/module-fix-shop-"), path);
     assert.ok(one.out.includes("src/features/shop/**") && !one.out.includes("wrongplace"), "取 origin/main 上的快照");
-    assertClean(rest.join("\n"), "命令行 module-fix");
+    // 真实输出里带夹具仓库的绝对路径（状态目录、可写路径）；路径里碰巧有一串数字或字母（临时目录名、用户目录）不算提示词带了提交号
+    const inRepo = [repo.dir, repo.dir.replaceAll("\\", "/")].reduce((text, dir) => text.split(dir).join("<仓库>"), rest.join("\n"));
+    assertClean(inRepo, "命令行 module-fix");
     const two = cli(repo, ["module-fix", "shop"]);
     assert.equal(two.code, 0, two.err);
     assert.notEqual(two.out.split("\n")[0], path);

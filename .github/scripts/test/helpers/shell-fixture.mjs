@@ -55,6 +55,7 @@ export function gitRoot(dir) {
   try {
     const out = execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], {
       encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: cleanEnv(),
+      windowsHide: true,
     });
     return path.resolve(out.trim());
   } catch (error) {
@@ -107,11 +108,11 @@ export function bashPath() {
   if (bashProbe !== undefined) return bashProbe;
   const command = process.env.TEMPLATE_TEST_BASH ?? "bash";
   bashProbe = null;
-  const version = spawnSync(command, ["--version"], { encoding: "utf8", timeout: 30000 });
+  const version = spawnSync(command, ["--version"], { encoding: "utf8", timeout: 30000, windowsHide: true });
   if (version.error || version.status !== 0 || !/GNU bash/.test(version.stdout ?? "")) return bashProbe;
   if (process.platform === "win32") {
     // 系统自带的 WSL bash.exe 也自称 GNU bash，但看不懂 Windows 路径；只认 Git Bash（msys）或 Cygwin。
-    const kind = spawnSync(command, ["-c", 'printf %s "$OSTYPE"'], { encoding: "utf8", timeout: 30000 });
+    const kind = spawnSync(command, ["-c", 'printf %s "$OSTYPE"'], { encoding: "utf8", timeout: 30000, windowsHide: true });
     if (kind.error || kind.status !== 0 || !/^(msys|cygwin)/.test(kind.stdout ?? "")) return bashProbe;
   }
   bashProbe = command;
@@ -122,6 +123,7 @@ export function bashPath() {
 export function git(cwd, ...args) {
   const result = spawnSync("git", [...GIT_SETTINGS, ...args], {
     cwd, encoding: "utf8", maxBuffer: 16 * 1024 ** 2, env: cleanEnv(),
+    windowsHide: true,
   });
   if (result.error) throw result.error;
   if (result.status !== 0) {
@@ -140,6 +142,7 @@ export function runScript(script, args = [], { cwd, pathPrepend = [], env = {}, 
   next[pathKey] = [...prepend, next[pathKey] ?? ""].filter((item) => item !== "").join(path.delimiter);
   const result = spawnSync(bash, [String(script).replaceAll("\\", "/"), ...args.map(String)], {
     cwd, env: next, encoding: "utf8", maxBuffer: 16 * 1024 ** 2, timeout,
+    windowsHide: true,
   });
   if (result.error) throw result.error;
   if (result.status === null) throw new Error("脚本被信号中断或超时（" + (result.signal ?? "?") + "）：" + script);

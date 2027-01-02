@@ -18,7 +18,7 @@ export const SEED_FILE = "db/seed.sql";
 const prefix = MIGRATIONS_DIR;
 
 function git(...args) {
-  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 8 * 1024 ** 2 });
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 8 * 1024 ** 2, windowsHide: true });
 }
 
 export function checkSeed(source) {

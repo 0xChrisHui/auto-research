@@ -256,7 +256,7 @@ export function runPreviewEvidence(world) {
   };
   let allowed = true;
   try {
-    execFileSync(process.execPath, ["--import", preload, previewScript, "deployment"], { cwd: dir, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    execFileSync(process.execPath, ["--import", preload, previewScript, "deployment"], { cwd: dir, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   } catch {
     allowed = false;
   }

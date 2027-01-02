@@ -227,7 +227,7 @@ export function main(env = process.env, io = defaultIo()) {
 export function defaultIo() {
   return {
     gh(args, { input } = {}) {
-      const result = spawnSync("gh", args, { encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024, timeout: 120_000 });
+      const result = spawnSync("gh", args, { encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024, timeout: 120_000, windowsHide: true });
       return { code: result.status ?? 1, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
     },
     log: (text) => process.stdout.write(text + "\n"),

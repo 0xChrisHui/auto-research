@@ -237,6 +237,16 @@ describe("digest：取数契约", () => {
     assert.equal(noPr.pr, null);
     assert.equal(noPr.ticket["推荐"], "先放行", "说明文件在分支上读得到时带出人工单");
   });
+  test("搁置后开了子任务、子任务还在做的板块：它的 [需要你决定] 草稿 PR 先不算决定项；子任务结束后照算", async () => {
+    const ledger = makeLedger({ deps: { cart: [] }, batch: "20261214-1" });
+    Object.assign(entryOf(ledger, "cart"), { status: "parked", parkedAt: NOW, prNumber: 9, parkCause: "contract-missing", handling: "child:child-1" });
+    ledger.repairs.push({ kind: "child", ref: "child-1", id: "foundation", childKind: "repair", cause: "contract-missing", parents: ["cart"], writablePaths: ["src/core/**"],
+      key: "k", expectedBranch: "fix/foundation-1", attempt: 1, history: [], status: "running", runId: "r", prNumber: null, headSha: null });
+    const world = makeWorld({ prs: [pr(9, { title: "[需要你决定] cart", headRefName: "module/cart" })] });
+    assert.deepEqual((await listPending({ executor: "cloud", ledger, io: world.io })).items.map((i) => i.id), []);
+    ledger.repairs[0].status = "blocked";
+    assert.deepEqual((await listPending({ executor: "cloud", ledger, io: world.io })).items.map((i) => i.id), ["pr-9-decision"]);
+  });
   test("同一个 PR 既是决定项又是合并项 → 两项 pr-<n>-decision 与 pr-<n>-merge，不合并", async () => {
     const head = hex("7");
     const world = makeWorld({
@@ -616,7 +626,7 @@ describe("decide：终端、确认码、提交号、评论与合并前置", () =
 });
 
 function mkdirIfMissing(path) {
-  if (!existsSync(path)) execFileSync(process.execPath, ["-e", "require('node:fs').mkdirSync(process.argv[1], { recursive: true })", path]);
+  if (!existsSync(path)) execFileSync(process.execPath, ["-e", "require('node:fs').mkdirSync(process.argv[1], { recursive: true })", path], { windowsHide: true });
 }
 
 // ───────── read-decision ─────────
@@ -763,7 +773,7 @@ describe("maybeNotifyDigest", () => {
 // ───────── 可信副本 ─────────
 
 describe("可信副本：判定脚本只从 origin/main 导出的副本里运行", () => {
-  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   const stub = (from, marker) => [
     "import { writeFileSync } from 'node:fs';",
     marker ? `writeFileSync(${JSON.stringify(marker)}, 'ran');` : "",
@@ -775,10 +785,10 @@ describe("可信副本：判定脚本只从 origin/main 导出的副本里运行
     const work = makeFixtureDir("approvals-work-" + ++counter);
     dirs.push(origin, work);
     git(origin, "init", "-q", "-b", "main");
-    execFileSync(process.execPath, ["-e", "const fs=require('node:fs');fs.mkdirSync(process.argv[1]+'/.github/scripts',{recursive:true});fs.mkdirSync(process.argv[1]+'/.ai/bin',{recursive:true});fs.writeFileSync(process.argv[1]+'/.github/scripts/merge-gate.mjs',process.argv[2]);fs.writeFileSync(process.argv[1]+'/.ai/bin/x.mjs','//x\\n')", origin, stub("trusted", null)]);
+    execFileSync(process.execPath, ["-e", "const fs=require('node:fs');fs.mkdirSync(process.argv[1]+'/.github/scripts',{recursive:true});fs.mkdirSync(process.argv[1]+'/.ai/bin',{recursive:true});fs.writeFileSync(process.argv[1]+'/.github/scripts/merge-gate.mjs',process.argv[2]);fs.writeFileSync(process.argv[1]+'/.ai/bin/x.mjs','//x\\n')", origin, stub("trusted", null)], { windowsHide: true });
     git(origin, "add", "-A");
     git(origin, "commit", "-q", "-m", "origin");
-    execFileSync("git", ["clone", "-q", origin, work], { stdio: "ignore" });
+    execFileSync("git", ["clone", "-q", origin, work], { stdio: "ignore", windowsHide: true });
     const marker = join(work, "WORKTREE-RAN");
     writeFileSync(join(work, ".github", "scripts", "merge-gate.mjs"), stub("worktree", marker));
     const io = openApprovalsIo(work);
@@ -797,16 +807,16 @@ describe("可信副本：判定脚本只从 origin/main 导出的副本里运行
     const work = makeFixtureDir("approvals-work-" + ++counter);
     dirs.push(origin, work);
     git(origin, "init", "-q", "-b", "main");
-    execFileSync(process.execPath, ["-e", "const fs=require('node:fs');fs.mkdirSync(process.argv[1]+'/.github/scripts',{recursive:true});fs.mkdirSync(process.argv[1]+'/.ai/bin',{recursive:true});fs.writeFileSync(process.argv[1]+'/.github/scripts/merge-gate.mjs','process.exit(1)\\n');fs.writeFileSync(process.argv[1]+'/.ai/bin/x.mjs','//x\\n')", origin]);
+    execFileSync(process.execPath, ["-e", "const fs=require('node:fs');fs.mkdirSync(process.argv[1]+'/.github/scripts',{recursive:true});fs.mkdirSync(process.argv[1]+'/.ai/bin',{recursive:true});fs.writeFileSync(process.argv[1]+'/.github/scripts/merge-gate.mjs','process.exit(1)\\n');fs.writeFileSync(process.argv[1]+'/.ai/bin/x.mjs','//x\\n')", origin], { windowsHide: true });
     git(origin, "add", "-A");
     git(origin, "commit", "-q", "-m", "origin");
-    execFileSync("git", ["clone", "-q", origin, work], { stdio: "ignore" });
+    execFileSync("git", ["clone", "-q", origin, work], { stdio: "ignore", windowsHide: true });
     const io = openApprovalsIo(work);
     assert.throws(() => io.runGate(["--pr", "1"]), /trusted-self-check/);
     assert.equal(readdirSync(join(work, ".git")).filter((name) => name.startsWith("trusted-")).length, 0);
   });
-  test("主副本：toplevel 以 /local/run 结尾时去掉这一段；否则取 worktree list 的第一条", () => {
-    const io = { git: (args) => (args[0] === "rev-parse" ? "/home/a/project/local/run\n" : "worktree /home/a/project\nHEAD abc\n\nworktree /home/a/project/local/run\n") };
+  test("主副本：取 worktree list 的第一条，在池位里运行时也指向主副本", () => {
+    const io = { git: (args) => (args[0] === "rev-parse" ? "/home/a/project/local/pool/2\n" : "worktree /home/a/project\nHEAD abc\n\nworktree /home/a/project/local/pool/2\n") };
     assert.equal(mainCopyOf(io), "/home/a/project");
     const other = { git: (args) => (args[0] === "rev-parse" ? "/work/x\n" : "worktree /main/copy\nHEAD abc\n\nworktree /work/x\n") };
     assert.equal(mainCopyOf(other), "/main/copy");
@@ -816,7 +826,7 @@ describe("可信副本：判定脚本只从 origin/main 导出的副本里运行
 // ───────── 端到端超时预算 ─────────
 
 describe("合并判定的端到端超时：外层不小于内层全量核验加余量；超时不静默跳过", () => {
-  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   // 缩小倍数：真实预算 15 分钟 → 4.5 秒；旧的外层 120 秒 → 0.6 秒。
   const SCALE = 200;
   // 带"可信副本"的真实仓库：origin/main 上的 merge-gate.mjs 是一个睡 sleepMs 毫秒后才答复的替身；默认判定 deny/maintainer，--as maintainer 给 allow。
@@ -835,7 +845,7 @@ describe("合并判定的端到端超时：外层不小于内层全量核验加�
     ].join("\n"));
     git(origin, "add", "-A");
     git(origin, "commit", "-q", "-m", "origin");
-    execFileSync("git", ["clone", "-q", origin, work], { stdio: "ignore" });
+    execFileSync("git", ["clone", "-q", origin, work], { stdio: "ignore", windowsHide: true });
     const out = [];
     const io = openApprovalsIo(work, {
       timeScale: SCALE, home: join(work, "home"), env: {}, now: () => NOW,
@@ -925,7 +935,7 @@ describe("接线：delivery.sh、两张图、目标文件、提交服务、静�
   });
   test("提交服务：导入 approvals.mjs，在主循环通知之后调用 maybeNotifyDigest，listItems 经 openApprovalsIo(repo)，用完关闭", { skip: !existsSync(new URL(".ai/bin/submit-modules.mjs", aiRoot)) ? "本地定型件没有提交服务" : false }, () => {
     const text = read(".ai/bin/submit-modules.mjs");
-    assert.ok(text.includes("import { maybeNotifyDigest, listPending, openApprovalsIo } from './approvals.mjs';"));
+    assert.ok(text.includes("import { maybeNotifyDigest, listPending, openApprovalsIo, readVeto } from './approvals.mjs';"));
     assert.ok(text.indexOf("maybeNotifyDigest(ledger") > text.indexOf("集成红灯是基础设施类"));
     assert.ok(text.includes("openApprovalsIo(repo)") && text.includes("io.close()"));
     assert.ok(text.includes("}).catch(() => {});") || text.includes("} }).catch(() => {});"));
@@ -1004,7 +1014,7 @@ describe("判定核验不可用（债务门内层超时等）：外层正常返�
     assert.deepEqual((await waiting.digest()).value.items, []);
   });
   test("真实审批调用链：可信副本里的 merge-gate 直接输出 deny debt-gate-unavailable（内层超时、外层正常返回）→ digest 含该 PR 的不可决定行", async () => {
-    const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     const origin = makeFixtureDir("approvals-unavail-origin-" + ++counter);
     const work = makeFixtureDir("approvals-unavail-work-" + ++counter);
     dirs.push(origin, work);
@@ -1019,7 +1029,7 @@ describe("判定核验不可用（债务门内层超时等）：外层正常返�
     ].join("\n"));
     git(origin, "add", "-A");
     git(origin, "commit", "-q", "-m", "origin");
-    execFileSync("git", ["clone", "-q", origin, work], { stdio: "ignore" });
+    execFileSync("git", ["clone", "-q", origin, work], { stdio: "ignore", windowsHide: true });
     const out = [];
     const io = openApprovalsIo(work, {
       home: join(work, "home"), env: {}, now: () => NOW,
@@ -1044,7 +1054,7 @@ describe("判定核验不可用（债务门内层超时等）：外层正常返�
 // ───────── decide → 合并入口的交接 ─────────
 
 describe("decide 把终端交给合并入口：不接管道、按共享预算限时、超时不当作已合并；终端检查不放松", () => {
-  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   const approvalsUrl = pathToFileURL(new URL("../../../.ai/bin/approvals.mjs", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")).href;
   // 假合并入口：标准输入或输出是管道（旧写法接了管道）就拒绝；否则成功。FAKE_MODE=sleep 时睡着不返回。结果行同时写进 MERGE_PR_RESULT_FILE（与真实 merge-pr.sh 一致）。
   const FAKE = [
@@ -1076,7 +1086,7 @@ describe("decide 把终端交给合并入口：不接管道、按共享预算限
     const inFd = openSync(join(work, "stdin.txt"), "w+");
     const outFd = openSync(join(work, "stdout.txt"), "w+");
     try {
-      const child = spawnSync(process.execPath, [runner], { cwd: work, stdio: [inFd, outFd, "inherit"], env: { ...process.env, ...(mode ? { FAKE_MODE: mode } : {}) }, timeout: 60000 });
+      const child = spawnSync(process.execPath, [runner], { cwd: work, stdio: [inFd, outFd, "inherit"], env: { ...process.env, ...(mode ? { FAKE_MODE: mode } : {}) }, timeout: 60000, windowsHide: true });
       assert.equal(child.status, 0, String(child.error ?? ""));
     } finally {
       closeSync(inFd);

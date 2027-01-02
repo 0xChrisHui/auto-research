@@ -264,6 +264,7 @@ export function invokeIn(cwd) {
     return execFileSync(file, args, {
       encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 60000, maxBuffer: 8 * 1024 * 1024, env,
       ...(cwd ? { cwd } : {}), ...(options.input === undefined ? {} : { input: options.input }),
+      windowsHide: true,
     }).trim();
   };
 }

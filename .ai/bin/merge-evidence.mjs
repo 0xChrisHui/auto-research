@@ -17,7 +17,7 @@ export function defaultIo(repo = process.cwd()) {
     if (ready) return;
     if (!process.env.GITHUB_REPOSITORY) {
       process.env.GITHUB_REPOSITORY = execFileSync("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
-        { cwd: repo, encoding: "utf8", timeout: 30000 }).trim();
+        { cwd: repo, encoding: "utf8", timeout: 30000, windowsHide: true }).trim();
     }
     ready = true;
   };
@@ -30,15 +30,15 @@ export function defaultIo(repo = process.cwd()) {
     api,
     readPr(pr) {
       return JSON.parse(execFileSync("gh", ["pr", "view", String(pr), "--json", "state,mergeCommit,headRefOid,baseRefName,isCrossRepository,mergedAt"],
-        { cwd: repo, encoding: "utf8", timeout: 30000 }));
+        { cwd: repo, encoding: "utf8", timeout: 30000, windowsHide: true }));
     },
     commit(sha) {
       return api("commits/" + sha);
     },
     isOnDelivery(sha, base) {
-      execFileSync("git", ["fetch", "origin", "refs/heads/" + base + ":refs/remotes/origin/" + base], { cwd: repo, stdio: "ignore", timeout: 60000 });
+      execFileSync("git", ["fetch", "origin", "refs/heads/" + base + ":refs/remotes/origin/" + base], { cwd: repo, stdio: "ignore", timeout: 60000, windowsHide: true });
       try {
-        execFileSync("git", ["merge-base", "--is-ancestor", sha, "refs/remotes/origin/" + base], { cwd: repo, stdio: "ignore", timeout: 30000 });
+        execFileSync("git", ["merge-base", "--is-ancestor", sha, "refs/remotes/origin/" + base], { cwd: repo, stdio: "ignore", timeout: 30000, windowsHide: true });
         return true;
       } catch (error) {
         if (error.status === 1) return false;
@@ -54,7 +54,8 @@ export function defaultIo(repo = process.cwd()) {
 }
 
 // -> { ok: true, evidence } | { ok: false, why, missing? }. why: not-merged, not-on-delivery, merge-shape, tree-differs, checks-missing, unreadable.
-export async function readMergeEvidence({ pr, mergeSha, base = "main", io = defaultIo() } = {}) {
+// guardExempt：子任务（fix/foundation-<n>，地基修订、勘误、类型同步）的 guard 按类别本来就红，合并入口按类别放行，这里就不再要 guard 绿。
+export async function readMergeEvidence({ pr, mergeSha, base = "main", io = defaultIo(), guardExempt = false } = {}) {
   try {
     if (!Number.isSafeInteger(pr) || pr < 1 || !fullSha.test(mergeSha ?? "")) return { ok: false, why: "unreadable" };
     const view = await io.readPr(pr);
@@ -75,11 +76,11 @@ export async function readMergeEvidence({ pr, mergeSha, base = "main", io = defa
     if (!merge.commit?.tree?.sha || headCommit?.commit?.tree?.sha !== merge.commit.tree.sha) return { ok: false, why: "tree-differs" };
     const names = await io.requiredChecks(base);
     if (!Array.isArray(names) || names.length === 0) return { ok: false, why: "unreadable" };
-    const checked = await io.checkEvidence({ id: "module" }, head, io, { requiredChecks: names, notAfter: mergedAt });
+    const checked = await io.checkEvidence(guardExempt ? { id: "child", guardExempt: true } : { id: "module" }, head, io, { requiredChecks: names, notAfter: mergedAt });
     if (!checked?.ok) return { ok: false, why: "checks-missing", missing: Array.isArray(checked?.missing) ? checked.missing : [] };
     return {
       ok: true,
-      evidence: { prNumber: pr, headSha: head, targetSha: target, mergeSha, checks: names, mergedAt, at: new Date().toISOString() },
+      evidence: { prNumber: pr, headSha: head, targetSha: target, mergeSha, checks: names, mergedAt, at: new Date().toISOString(), ...(guardExempt ? { guardExempt: true } : {}) },
     };
   } catch {
     return { ok: false, why: "unreadable" };

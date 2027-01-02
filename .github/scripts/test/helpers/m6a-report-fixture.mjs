@@ -35,7 +35,7 @@ esac
 export function buildFixture(dir) {
   const root = resolve(dir);
   const flags = ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"];
-  const git = (cwd, ...args) => execFileSync("git", [...flags, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = (cwd, ...args) => execFileSync("git", [...flags, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   const origin = join(root, "origin.git");
   const repo = join(root, "repo");
   const bin = join(root, "bin");

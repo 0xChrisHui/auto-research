@@ -104,7 +104,9 @@ export function openFile(input, { root, cwd = process.cwd(), platform = process.
   if (cmd === null) return { code: 3, file: target.file, message: "没有图形界面，打不开" };
   let result;
   try {
-    result = spawn(cmd.command, cmd.args, { stdio: "ignore", timeout: 15000, windowsHide: true });
+    // 这个调用是为了把窗口打开给使用者看，不能藏。windowsHide 只对 cmd 这个中转为真：藏的是它自己的黑窗口，
+    // start 不把隐藏标志传给打开的程序。以后改成直接起图形程序时它为假（windowsHide 会把图形窗口也藏掉）。
+    result = spawn(cmd.command, cmd.args, { stdio: "ignore", timeout: 15000, windowsHide: cmd.command === "cmd" });
   } catch (error) {
     return { code: 3, file: target.file, message: "打不开：" + error.message };
   }

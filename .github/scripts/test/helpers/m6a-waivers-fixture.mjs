@@ -38,7 +38,7 @@ const PLAN = JSON.stringify({ modules: FIXTURE_MODULES.map((id) => ({ id, depend
 const GIT = ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"];
 
 function git(cwd, ...args) {
-  return execFileSync("git", [...GIT, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  return execFileSync("git", [...GIT, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
 }
 
 // → { dir, repo, origin }; `waivers` overrides the file text of the "open" variant (string), null means no file.

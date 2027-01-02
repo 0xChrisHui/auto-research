@@ -16,7 +16,7 @@ const settings = [
 // files 的取值：字符串（普通文件 100644）、{ content, mode }（mode 如 "100755"）、null（删除）。
 export function createRepo(name) {
   const dir = makeFixtureDir(name);
-  execFileSync("git", ["-C", dir, ...settings, "init", "-q", "-b", "main"], { stdio: ["ignore", "pipe", "pipe"] });
+  execFileSync("git", ["-C", dir, ...settings, "init", "-q", "-b", "main"], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   return openRepo(name, dir, Date.parse("2026-01-01T00:00:00Z") / 1000);
 }
 
@@ -27,6 +27,7 @@ function openRepo(name, dir, startClock) {
   function git(...args) {
     return execFileSync("git", ["-C", dir, ...settings, ...args], {
       encoding: "utf8", maxBuffer: 16 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
   }
 
@@ -67,6 +68,7 @@ function openRepo(name, dir, startClock) {
     executable.clear();
     const output = execFileSync("git", ["-C", dir, ...settings, "fast-import", "--quiet", "--force", "--done"], {
       input: Buffer.concat([...parts, Buffer.from("get-mark :1\ndone\n")]), encoding: "utf8", maxBuffer: 16 * 1024 ** 2, stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
     });
     const sha = output.trim();
     if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("fast-import did not return a commit id: " + output);

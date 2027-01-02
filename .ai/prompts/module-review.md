@@ -11,3 +11,4 @@
 10. 【板块开关】只改本板块的 e2e/acceptance/delivered/<板块ID>.json（false → true）；返修时已开启就保持 true。核对本板块验收测试确实运行并通过。
 11. 【可复现】每个必修项（must）都附 repro：一条能在仓库根目录照抄执行、在被审提交上失败的命令或测试名，优先用 corepack pnpm vitest run <测试文件> -t "<用例名>"、corepack pnpm typecheck、corepack pnpm lint、node --test <文件>（这几类会被自动核对）。给不出的只能写成建议项（suggest），进审查遗留台账，不得单独导致 changes。
 12. 【遗留】建议项写明严重度、风险和阻断哪个门（格式见 .ai/prompts/review-output.md），涉及真实资金路径或真实用户数据的 P1 不能写 none。materials.md 第 6 节"声称关闭的遗留"里的每个编号，核对对应的问题确实修好（原 repro 现在通过）：核对过的写进 closes，核对不了的作为必修项提出。
+13. 【必修范围与收敛】提示词里有"本项目的必修范围"一节时，只有落在那个范围里的问题写成 must，其余写成 suggest；每条 must 写上 category（问题类别的短标签，例如 race-condition、lock-order、missing-auth）。有"收敛规则"一节时照它做：已按类别扫过的类别里新冒出来的 P2、P3 写成 suggest（有意的：让返修能收敛），P1 和前几轮还没修好的必修项照样写成 must。

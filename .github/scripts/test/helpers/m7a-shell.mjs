@@ -16,7 +16,7 @@ export const binPath = (name) => posix(join(templateRoot(), ".ai", "bin", name))
 
 // 找不到 bash 或缺 git、node、jq、timeout 时返回原因（调用方整组 skip 并打印），否则返回 false。skip 不算通过。
 export function bashSkipReason() {
-  const probe = spawnSync("bash", ["-c", 'for c in git node jq timeout; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8" });
+  const probe = spawnSync("bash", ["-c", 'for c in git node jq timeout; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8", windowsHide: true });
   if (probe.error) return "找不到 bash（" + probe.error.code + "），脚本用例没有运行";
   if (probe.status !== 0 || probe.stdout.trim() !== "ok") return "bash 缺少需要的命令（" + (probe.stdout || probe.stderr).trim() + "），脚本用例没有运行";
   return false;
@@ -82,12 +82,12 @@ export function shellWorld(name, { branch = "module/shop", base = "integration",
     },
     // 用 bash 运行 .ai/bin 里的脚本；node 子进程里的 gh 经 NODE_OPTIONS 预加载接管。
     run(script, args = [], { cwd = repo.dir, env: extra = {}, timeoutMs = 120000 } = {}) {
-      const result = spawnSync("bash", [binPath(script), ...args], { cwd, env: childEnv(extra), encoding: "utf8", timeout: timeoutMs });
+      const result = spawnSync("bash", [binPath(script), ...args], { cwd, env: childEnv(extra), encoding: "utf8", timeout: timeoutMs, windowsHide: true });
       return { code: result.status, out: result.stdout, err: result.stderr };
     },
     // 直接用 node 运行 .ai/bin 里的 .mjs（同样的环境）。
     runNode(script, args = [], { cwd = repo.dir, env: extra = {}, timeoutMs = 120000 } = {}) {
-      const result = spawnSync(process.execPath, [join(templateRoot(), ".ai", "bin", script), ...args], { cwd, env: childEnv(extra), encoding: "utf8", timeout: timeoutMs });
+      const result = spawnSync(process.execPath, [join(templateRoot(), ".ai", "bin", script), ...args], { cwd, env: childEnv(extra), encoding: "utf8", timeout: timeoutMs, windowsHide: true });
       return { code: result.status, out: result.stdout, err: result.stderr };
     },
     resetCalls: () => writeFileSync(join(stateDir, "calls.log"), ""),

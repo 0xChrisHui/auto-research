@@ -44,7 +44,7 @@ python3 -I .ai/bin/intake_md.py docs/intake-checklist.json
 | `credential_scopes` | 带机器账号令牌时必填 | 令牌权限范围，不得含 `workflow`（R7） |
 | `notes` | 否 | 备注。有多个验证步骤时，枚举内的主检查放 `verify_step` / `smoke`，其余（含 A1、D2、G2 这类枚举外步骤）写这里；CLI 做不到、要你在网页上手点的原因也写这里 |
 | `batch` | 是 | 属于第几批：`1` E 开跑前必须好，`2` E 结束、有了预览地址之后才能配，`3` F1 第一轮之后才有东西可验（含 F2 人工窗口）。和 `verify_step` 要对得上（R12） |
-| `consumers` | 是 | 谁在哪一步消耗：数组，每条 `{"step": 步骤, "by": 消耗方, "need": "mock" 或 "real"}`。步骤取 D1、D3、E1～E3、F1、F2、G1、G2；消耗方写 `docs/modules.json` 里的板块 ID，或 `ci`（GitHub 工作流）、`runner`（执行器：云端 worker 或本地执行副本）、`maintainer`（你）；`mock` 指缺了它流水线或该板块的 Mock 路径就跑不起来，`real` 指只推迟真实验证 |
+| `consumers` | 是 | 谁在哪一步消耗：数组，每条 `{"step": 步骤, "by": 消耗方, "need": "mock" 或 "real"}`。步骤取 D1、D3、E1～E3、F1、F2、G1、G2；消耗方写 `docs/modules.json` 里的板块 ID，或 `ci`（GitHub 工作流）、`runner`（执行器：云端 worker 或本地的 `/goal` 总控与子代理）、`maintainer`（你）；`mock` 指缺了它流水线或该板块的 Mock 路径就跑不起来，`real` 指只推迟真实验证 |
 | `contract_smoke` | 是（可为 `null`，见 R13） | 契约冒烟：`when`（D1 / E3 / F2）、`how`（核对哪些成功、拒绝、回调和响应形状，至少 12 个字）、`evidence`（同第 7 节，没有写 `null`），可选 `sample`（假设编号和合成样例放在哪） |
 | `covers` | 否 | 这一项交代了哪些工作流引用却没有落点：`vars.名字`、`secrets.名字`（可加 `@Environment 名`）或 `environment:名字`（见 R14） |
 

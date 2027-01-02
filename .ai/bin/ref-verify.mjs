@@ -225,6 +225,7 @@ function utcStamp(date) {
 export function realGit(args, { cwd, input } = {}) {
   const r = spawnSync("git", [...(cwd ? ["-C", cwd] : []), ...GIT_SETTINGS, ...args], {
     encoding: "utf8", input, maxBuffer: 64 * 1024 ** 2, stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
   });
   return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
@@ -290,6 +291,7 @@ export function makeGuard({ guardPath, git = realGit, nodePath = process.execPat
       writeFileSync(listPath, listText.stdout);
       const r = spawnSync(nodePath, ["--input-type=module", "-e", GUARD_RUNNER, pathToFileURL(guardPath).href, base, commit, "integration", "module/" + moduleId, listPath], {
         cwd: tree, encoding: "utf8",
+        windowsHide: true,
       });
       if (r.status === 0) return { ok: true, message: "" };
       return refuse((r.stderr || r.stdout || "guard failed").replace(/\s+/g, " ").trim());
@@ -312,7 +314,7 @@ function freePort() {
 
 function killTree(child) {
   if (!child.pid) return;
-  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
   else {
     try {
       process.kill(-child.pid, "SIGKILL");
@@ -388,8 +390,8 @@ export function makePlaywrightRunner({ spawnFn = spawn, nowMs = () => Date.now()
     let exit = null;
     try {
       child = cmd.shell
-        ? spawnFn([cmd.file, ...cmd.args].join(" "), { ...opts, shell: true })
-        : spawnFn(cmd.file, cmd.args, opts);
+        ? spawnFn([cmd.file, ...cmd.args].join(" "), { ...opts, shell: true, windowsHide: true })
+        : spawnFn(cmd.file, cmd.args, { ...opts, windowsHide: true });
     } catch (e) {
       return { timedOut: false, exit: { kind: "spawn-error", message: String(e?.code ?? e?.message ?? "spawn") }, report: null, problem: "missing" };
     }

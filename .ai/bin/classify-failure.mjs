@@ -76,12 +76,12 @@ const EVENTS = Object.freeze({ verify: "pull_request", guard: "pull_request_targ
 const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
 
 function defaultRun(file, args) {
-  return execFileSync(file, args, { encoding: "utf8", timeout: 60_000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  return execFileSync(file, args, { encoding: "utf8", timeout: 60_000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 }
 
 function defaultGitPath(name, common = false) {
   const args = common ? ["rev-parse", "--git-common-dir"] : ["rev-parse", "--git-path", name];
-  const out = execFileSync("git", args, { encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const out = execFileSync("git", args, { encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
   return resolve(common ? join(out, name) : out);
 }
 

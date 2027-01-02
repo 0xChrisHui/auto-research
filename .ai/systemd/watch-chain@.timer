@@ -1,0 +1,11 @@
+# Runs watch-chain@<project>.service every 10 minutes (manual 3.5.3 "服务器看护").
+[Unit]
+Description=Cezar chain watchdog timer for %i
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=10min
+Unit=watch-chain@%i.service
+
+[Install]
+WantedBy=timers.target

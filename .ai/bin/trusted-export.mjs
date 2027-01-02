@@ -140,7 +140,7 @@ export function ensureTrustedCopy({ git, base, mainSha, randomHex = (length) => 
 //                                    每个文件的内容哈希）；是退出 0，不是（或读不出）退出 1；从不写任何东西。入口脚本用它判断继承来的 TRUSTED_DIR 能不能用
 //                                    （目录只由提交号推出，不接受调用方给的路径）。
 export function main(argv, { print = console.log, error = console.error } = {}) {
-  const git = (args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 ** 2, timeout: 60000, stdio: ["ignore", "pipe", "pipe"] });
+  const git = (args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 ** 2, timeout: 60000, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   if (argv[0] === "--verify") {
     const [, verifySha, ...extra] = argv;
     if (extra.length > 0 || !SHA40.test(String(verifySha))) {

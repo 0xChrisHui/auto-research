@@ -6,8 +6,10 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { arbitrationEntries, findingKey, statusOf } from "../review-record.mjs";
+import { fileURLToPath } from "node:url";
 import {
-  ARG_SAFE, CLI_ARGS, carriedSuggestions, fitReceipt, judgeRun, parseArbitration, parseArgs, priorRounds, reproShape, resolveAuthor, run, taskOf,
+  ARG_SAFE, CHUNK_MAX, CHUNK_TRIGGER, CLI_ARGS, MAX_CHUNKED_FIX_ROUNDS, TOO_LONG_HINT, attrPattern, buildCommand, carriedSuggestions, chunkTag, decideChunk, dependencyClosure, fitReceipt, generatedMatcher,
+  ARBITRATION_LIMIT, judgeRun, localImports, parseArbitration, parseArgs, parseChunkOutput, planChunks, priorRounds, reproShape, resolveAuthor, run, splitChunks, taskOf,
 } from "../../../.ai/bin/review-run.mjs";
 import { gitBlobId } from "../../../.ai/bin/trusted-export.mjs";
 import { makeFixtureDir, removeFixtureDir } from "./helpers/fixture-root.mjs";
@@ -43,7 +45,7 @@ function makeWorld(name, opts = {}) {
     files: opts.files ?? [{ filename: "src/features/shop/a.ts", status: "modified" }],
     main: {
       ".ai/prompts/module-review.md": "MODULE-REVIEW-BODY\n", ".ai/prompts/foundation-review.md": "FOUNDATION-REVIEW-BODY\n",
-      ".ai/prompts/maintainer-review.md": "MAINTAINER-REVIEW-BODY\n", ".ai/prompts/strict-review.md": STRICT_MD, ".ai/prompts/review-output.md": OUTPUT_MD, ".ai/prompts/review-arbitrate.md": ARBITRATE_MD,
+      ".ai/prompts/maintainer-review.md": "MAINTAINER-REVIEW-BODY\n", ".ai/prompts/strict-review.md": STRICT_MD, ".ai/prompts/review-output.md": OUTPUT_MD, ".ai/prompts/review-arbitrate.md": ARBITRATE_MD, ".ai/prompts/visual-review.md": "VISUAL-BODY\n",
       ".ai/bin/review-run.mjs": "RUN-V1\n", ".github/scripts/review-record.mjs": "REC-V1\n", ".ai/bin/other.mjs": "OTHER\n",
       ".github/scripts/release-preview.mjs": "PREVIEW\n", ...opts.main,
     },
@@ -52,9 +54,11 @@ function makeWorld(name, opts = {}) {
     available: opts.available ?? ["claude", "codex"], cli: { claude: [...(opts.cli?.claude ?? [])], codex: [...(opts.cli?.codex ?? [])] },
     statuses: {}, runs: {}, artifactsOf: {}, downloads: {}, runCounter: 7000,
     signer: opts.signer ?? "ok", calls: [], spawns: [], gitCalls: [], detached: [], alive: new Set(), checks: opts.checks ?? [{ name: "verify", state: "SUCCESS", link: "https://example.invalid/1" }],
-    e2e: opts.e2e ?? [], script: {}, arbitrations: [],
+    // 默认端到端测试已经跑完、报告下得到；要"报告还没出"的用例传 e2e: []。
+    e2e: opts.e2e ?? [{ databaseId: 900, conclusion: "success" }], script: {}, arbitrations: [],
   };
-  const env = { GITHUB_REPOSITORY: "o/r", REVIEW_RUN_DEBUG: "1", ...opts.env };
+  // 可信入口默认指向一个不存在的路径：在装了入口的服务器上跑测试时也不碰它（要测入口的用例自己给 CEZAR_TRUST_ENTRY）。
+  const env = { GITHUB_REPOSITORY: "o/r", REVIEW_RUN_DEBUG: "1", CEZAR_TRUST_ENTRY: join(root, "no-trust-entry"), ...opts.env };
   const printed = [];
   const reply = (value) => ({ status: 0, stdout: JSON.stringify(value), stderr: "" });
   const missing = { status: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)" };
@@ -135,6 +139,11 @@ function makeWorld(name, opts = {}) {
         if (rest[0] === "--is-ancestor") { if (rest[1] === rest[2] || state.ancestors.has(rest[1] + ">" + rest[2])) return ""; throw new Error("not ancestor"); }
         return DIFF + "\n";
       }
+      if (cmd === "diff" && rest.includes("--name-only")) {
+        const moved = state.movedSince?.[rest.at(-2)];
+        if (moved === undefined) throw new Error("fake git: unknown commit " + rest.at(-2));
+        return moved.length > 0 ? moved.join("\0") + "\0" : "";
+      }
       if (cmd === "diff") return rest.includes("--stat") ? " 1 file changed\n" : rest.includes("--name-status") ? state.localDiff : (state.diffText ?? "");
       if (cmd === "cat-file") return "";
       if (cmd === "worktree") {
@@ -165,7 +174,7 @@ function makeWorld(name, opts = {}) {
         return reply(Object.values(state.runs));
       }
       if (a === "run" && b === "download") {
-        const files = state.downloads[args[2] + "/" + args[args.indexOf("-n") + 1]] ?? state.downloads[args[2] + "/" + args[args.indexOf("--name") + 1]];
+        const files = state.downloads[args[2] + "/" + args[args.indexOf("-n") + 1]] ?? state.downloads[args[2] + "/" + args[args.indexOf("--name") + 1]] ?? (args[2] === "900" ? { "report.txt": "ok" } : undefined);
         if (!files) return missing;
         const target = args[(args.indexOf("-D") >= 0 ? args.indexOf("-D") : args.indexOf("--dir")) + 1];
         mkdirSync(target, { recursive: true });
@@ -190,9 +199,21 @@ function makeWorld(name, opts = {}) {
       if (["claude", "codex"].includes(cliName)) {
         const isVersion = args.includes("--version") || (command === "cmd.exe" && args.at(-1).includes("--version"));
         if (isVersion) return { status: state.available.includes(cliName) ? 0 : 1, stdout: "1.0\n", stderr: "", signal: null };
-        const next = state.cli[cliName].shift();
+        // 回复可以是函数：按提示词回答（分块审查几块的调用顺序不固定）。
+        const queued = state.cli[cliName][0];
+        const next = typeof queued === "function" ? queued(options.input ?? "") : state.cli[cliName].shift();
         if (next === undefined || next === null) return { status: 1, stdout: "", stderr: "boom", signal: null };
         return { status: 0, stdout: next, stderr: "", signal: null };
+      }
+      // 服务器上的可信入口（sudo -n -u cezar-trust <入口> has|dispatch-review <仓库>）：opts.trust.has 决定这个仓库有没有存机器账号令牌
+      if (command === "sudo") {
+        const action = args[4];
+        if (action === "has") return opts.trust?.broken ? { status: 1, stdout: "", stderr: "sudo: a password is required", signal: null } : { status: opts.trust?.has ? 0 : 3, stdout: "", stderr: "", signal: null };
+        if (action === "dispatch-review") {
+          signReceipt(JSON.parse(options.input));
+          return { status: 0, stdout: "", stderr: "", signal: null };
+        }
+        return { status: 2, stdout: "", stderr: "usage", signal: null };
       }
       if (command === process.execPath && /release-preview/.test(args[0])) return { status: 0, stdout: "PREVIEW-OUTPUT\n", stderr: "", signal: null };
       if (command === process.execPath && /required-tests/.test(args[0])) return state.script.requiredTests?.(args) ?? { status: 0, stdout: "REQUIRED-TESTS-OK\n", stderr: "", signal: null };
@@ -286,6 +307,29 @@ describe("review：流程与退出码", () => {
     const code = await world.go("review", "12", "--author", "openai", ...extra);
     return { world, code };
   };
+  test("可信入口：服务器装了入口、这个仓库存了机器账号令牌时，回执经 sudo 交给入口提交，不用自己的登录；没存令牌、没装入口时照旧自己提交", async () => {
+    const entryDir = makeFixtureDir("rr-trust-entry");
+    dirs.push(entryDir);
+    const entry = join(entryDir, "cezar-trust");
+    writeFileSync(entry, "#!/bin/sh\n");
+    const viaEntry = makeWorld(named("trust"), { cli: { claude: [answer("approve")] }, env: { CEZAR_TRUST_ENTRY: entry }, trust: { has: true } });
+    assert.equal(await viaEntry.go("review", "12", "--author", "openai"), 0, viaEntry.printed.join("\n"));
+    assert.equal(workflowRuns(viaEntry).length, 0, "没有用自己的登录触发");
+    const sudo = viaEntry.state.spawns.filter((call) => call.command === "sudo").map((call) => call.args.join(" "));
+    assert.deepEqual(sudo, ["-n -u cezar-trust " + entry + " has o/r", "-n -u cezar-trust " + entry + " dispatch-review o/r"]);
+    const payload = JSON.parse(viaEntry.state.spawns.find((call) => call.args[4] === "dispatch-review").input);
+    assert.deepEqual(Object.keys(payload), ["pr", "nonce", "receipt"]);
+    const noToken = makeWorld(named("trust-none"), { cli: { claude: [answer("approve")] }, env: { CEZAR_TRUST_ENTRY: entry }, trust: { has: false } });
+    assert.equal(await noToken.go("review", "12", "--author", "openai"), 0);
+    assert.equal(workflowRuns(noToken).length, 1, "这个仓库没存令牌：照旧自己触发");
+    const broken = makeWorld(named("trust-broken"), { cli: { claude: [answer("approve")] }, env: { CEZAR_TRUST_ENTRY: entry }, trust: { broken: true } });
+    assert.equal(await broken.go("review", "12", "--author", "openai"), 21, "入口用不了（sudo 要密码）：停下说清楚，不悄悄换成开发令牌");
+    assert.match(broken.printed.join("\n"), /可信入口 .* 用不了（sudo: a password is required）/);
+    assert.equal(workflowRuns(broken).length, 0);
+    const noEntry = makeWorld(named("trust-absent"), { cli: { claude: [answer("approve")] }, env: { CEZAR_TRUST_ENTRY: join(entryDir, "missing") }, trust: { has: true } });
+    assert.equal(await noEntry.go("review", "12", "--author", "openai"), 0);
+    assert.equal(noEntry.state.spawns.filter((call) => call.command === "sudo").length, 0, "没装入口：不调 sudo");
+  });
   test("approve：材料、提示词、回执都落在 r1；触发恰为 workflow run independent-review.yml --ref main --json，载荷从标准输入给出；退出 0 并打印 VERDICT", async () => {
     const { world, code } = await approveRun("approve");
     assert.equal(code, 0, world.printed.join("\n"));
@@ -328,8 +372,9 @@ describe("review：流程与退出码", () => {
     assert.match(world.lastPrompt("claude"), new RegExp("MODULE-REVIEW-BODY[\\s\\S]*" + STRICT_MARK + "[\\s\\S]*只审这个提交号"));
     assert.equal(world.readRound("shop", 1, "receipt.json").checklist, "strict");
     const foundation = makeWorld(named("maint"), {
+      // 151 个文件超过分块的门槛：分成 4 块加"块与块之间"，每块一条回复。
       pr: { headRefName: "fix/foundation-23", baseRefName: "integration" }, files: Array.from({ length: 151 }, (_, i) => ({ filename: `src/app/s${i}/page.tsx`, status: "modified" })),
-      cli: { claude: [answer("approve")] },
+      cli: { claude: Array.from({ length: 5 }, () => answer("approve")) },
     });
     assert.equal(await foundation.go("review", "12", "--author", "openai"), 0, foundation.printed.join("\n"));
     const prompt = foundation.lastPrompt("claude");
@@ -351,6 +396,20 @@ describe("review：流程与退出码", () => {
     const fallback = makeWorld(named("switch"), { cli: { claude: [null, "乱写"], codex: [answer("approve")] } });
     assert.equal(await fallback.go("review", "12", "--author", "google"), 0, fallback.printed.join("\n"));
     assert.equal(fallback.readRound("shop", 1, "receipt.json").reviewerFamily, "openai");
+  });
+  test("回复超长（一条 repro 1001 字）→ 解析时报 too-long、按格式重问一次，重问提示写明上限；第二次写短了 → 照常签发；两次都超长 → 20（format），输出写 too-long 和回复原文的位置", async () => {
+    assert.match(TOO_LONG_HINT, /repro 至多 1000 字，path、summary 各至多 300 字/);
+    const long = answer("changes", [must({ repro: "corepack pnpm vitest run src/a.test.ts -t " + "x".repeat(1000) })]);
+    const world = makeWorld(named("toolong"), { available: ["claude"], cli: { claude: [long, answer("changes", [must()])] } });
+    assert.equal(await world.go("review", "12", "--author", "openai"), 10, world.printed.join("\n"));
+    const prompts = world.state.spawns.filter((call) => call.command === "claude" && call.input).map((call) => call.input);
+    assert.equal(prompts.length, 2);
+    assert.ok(prompts[1].endsWith(TOO_LONG_HINT + "\n"), "第二次的提示词末尾是上限那句");
+    assert.equal(world.readRound("shop", 1, "receipt.json").findings[0].repro, "corepack pnpm vitest run src/a.test.ts");
+    const twice = makeWorld(named("toolong2"), { available: ["claude"], cli: { claude: [long, long] } });
+    assert.equal(await twice.go("review", "12", "--author", "openai"), 20);
+    assert.match(twice.printed.at(-1), /format.*too-long.*result\.md/);
+    assert.equal(workflowRuns(twice).length, 0);
   });
   test("两次调用都失败且没有别的候选 → 20（cli-failed）；两次格式都不对 → 20（format）", async () => {
     const dead = makeWorld(named("dead"), { available: ["claude"], cli: { claude: [null, null] } });
@@ -374,6 +433,36 @@ describe("review：流程与退出码", () => {
     assert.equal(await world.go("review", "12", "--author", "anthropic"), 20);
     assert.match(world.printed.at(-1), /invalid high-risk-same-family/);
     assert.equal(workflowRuns(world).length, 0);
+  });
+  test("收敛：板块审查带上项目的必修范围；同一类必修在另一个提交上第二次出现时 latest.md 要求按类别扫一遍；之后一轮的提示词写明扫过的类别只收 P1", async () => {
+    const race = answer("changes", [must({ category: "race-condition" })]);
+    const other = answer("changes", [must({ id: "F2", category: "Lock Order!" })]);
+    const [h1, h2] = [hex("1"), hex("2")];
+    const world = makeWorld(named("converge"), { cli: { claude: [race, race, race, other] }, main: { "docs/review-scope.md": "# 范围\n只收四类\n" },
+      ancestors: [`${h1}>${h2}`, `${h1}>${HEAD}`, `${h2}>${HEAD}`] });
+    const at = (head) => { world.state.head = head; world.state.pr.headRefOid = head; };
+    const read = (round, file) => readFileSync(join(world.root, "local", "review", "shop", "r" + round, file), "utf8");
+    at(h1);
+    assert.equal(await world.go("review", "12", "--author", "openai"), 10);
+    assert.match(read(1, "prompt.md"), /本项目的必修范围（origin\/main 的 docs\/review-scope\.md）[\s\S]*只收四类/);
+    assert.deepEqual(JSON.parse(read(1, "categories.json")).musts, [{ id: "F1", severity: "P2", category: "race-condition" }]);
+    assert.ok(!existsSync(join(world.root, "local", "review", "shop", "r1", "sweep.json")), "第一次出现不要求扫查");
+    assert.equal(await world.go("review", "12", "--author", "openai"), 10);
+    assert.ok(!existsSync(join(world.root, "local", "review", "shop", "r2", "sweep.json")), "同一个提交重审（例如仲裁之后）不算又犯了一次");
+    at(h2);
+    assert.equal(await world.go("review", "12", "--author", "openai"), 10);
+    assert.deepEqual(JSON.parse(read(3, "sweep.json")).categories, ["race-condition"]);
+    const latest = readFileSync(join(world.root, "local", "review", "shop", "latest.md"), "utf8");
+    assert.match(latest, /同类问题第二次出现：先按类别把整个板块扫一遍（race-condition）/);
+    at(HEAD);
+    assert.equal(await world.go("review", "12", "--author", "openai"), 10);
+    assert.match(read(4, "prompt.md"), /收敛规则：已按类别扫过 race-condition[\s\S]*P1 照常写成 must[\s\S]*还没修好的，照原样再写成 must/);
+    assert.deepEqual(JSON.parse(read(4, "categories.json")).musts, [{ id: "F2", severity: "P2", category: null }], "不合规的类别标签记成 null");
+  });
+  test("收敛：没有 docs/review-scope.md、不是板块审查时，提示词里没有范围一节", async () => {
+    const world = makeWorld(named("no-scope"), { cli: { claude: [answer("approve")] } });
+    assert.equal(await world.go("review", "12", "--author", "openai"), 0);
+    assert.doesNotMatch(readFileSync(join(world.root, "local", "review", "shop", "r1", "prompt.md"), "utf8"), /必修范围/);
   });
   test("退出码：approve 0、changes 10、human 11；同一提交上重审三次 changes 仍是 10；strict 在第三个不同提交上 changes 退出 12", async () => {
     const changes = answer("changes", [must()]);
@@ -431,17 +520,30 @@ describe("review：流程与退出码", () => {
     assert.equal(count.findings.length, 40);
     assert.equal(count.truncated, 5);
   });
+  test("编码后的回执在 6 万到 6.4 万字之间：整个触发载荷放得下，但签发侧（MAX_RECEIPT_CHARS 60000）会拒收 → 也要裁到 6 万字以内", () => {
+    const chars = (receipt) => Buffer.from(JSON.stringify(receipt), "utf8").toString("base64url").length;
+    const big = (id) => ({ ...suggest({ id, severity: "P3", summary: "x".repeat(300), path: "p".repeat(300), repro: "r".repeat(1000) }), disposition: "deferred" });
+    const base = { findings: [must({ id: "M1", disposition: "open" }), ...Array.from({ length: 27 }, (_, i) => big("F" + i))], truncated: 0 };
+    assert.ok(chars(base) > 60000 && chars(base) < 63500, "前提：编码后 " + chars(base) + " 字");
+    const fitted = fitReceipt(base, 12);
+    assert.ok(fitted.truncated >= 1);
+    assert.ok(chars(fitted) <= 60000, String(chars(fitted)));
+    assert.ok(fitted.findings.some((item) => item.id === "M1"));
+  });
   test("worktree 不符：HEAD 与 PR 头不一致、工作区不干净、cezar-ci-head 不一致，各退出 20（worktree-mismatch）", async () => {
     const moved = makeWorld(named("wt1"), { cli: { claude: [answer("approve")] } });
     moved.state.head = hex("e");
     assert.equal(await moved.go("review", "12", "--author", "openai"), 20);
     assert.match(moved.printed.at(-1), /worktree-mismatch/);
+    assert.match(moved.printed.at(-1), /git fetch origin \S+ && git merge --ff-only FETCH_HEAD/, "报错给出把工作树对到 PR 头的命令");
+    assert.match(moved.printed.at(-1), /--detached/, "也给出让脚本自己检出的办法");
     const dirty = makeWorld(named("wt2"), { cli: { claude: [answer("approve")] } });
     dirty.state.dirty = " M src/a.ts\n";
     assert.equal(await dirty.go("review", "12", "--author", "openai"), 20);
-    const stale = makeWorld(named("wt3"), { cli: { claude: [answer("approve")] } });
+    const stale = makeWorld(named("wt3"), { executor: "cloud", cli: { claude: [answer("approve")] } });
     writeFileSync(join(stale.root, "ci-head-file"), hex("e") + "\n");
     assert.equal(await stale.go("review", "12", "--author", "openai"), 20);
+    assert.match(stale.printed.at(-1), /cezar-ci-head/);
     assert.equal(workflowRuns(moved).length + workflowRuns(dirty).length + workflowRuns(stale).length, 0);
   });
   test("--detached：建分离工作树（git worktree add --detach），审查命令行在里面运行，审完删除；不要求 HEAD 等于 PR 头", async () => {
@@ -557,6 +659,20 @@ describe("review：可信来源", () => {
     delete gone.state.main[".github/scripts/migration-sql.mjs"];
     assert.equal(await gone.go("review", "12", "--author", "openai"), 20);
     assert.match(gone.printed.at(-1), /trusted-missing.*migration-sql/);
+  });
+  // 上面的假世界里 main 上的脚本是假文本；这两条用模板里的真文件跑自检要数的依赖。localImports 扫全文、不分注释和代码，注释里写了带引号的相对路径、main 上又没有那个文件时，每一次审查都会在开始之前以 trusted-missing 退出 20。
+  const TEMPLATE_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+  const realPath = (file) => join(TEMPLATE_ROOT, ...file.split("/"));
+  test("用模板里的真文件数 review-run.mjs 的依赖闭包：能走完，每个文件都真实存在，含 trusted-export、review-record、change-classes、tier", () => {
+    const files = dependencyClosure((file) => (existsSync(realPath(file)) ? readFileSync(realPath(file), "utf8") : null), [".ai/bin/review-run.mjs"]);
+    for (const file of files) assert.ok(existsSync(realPath(file)), file + " 不存在");
+    for (const file of [".ai/bin/review-run.mjs", ".ai/bin/trusted-export.mjs", ".github/scripts/review-record.mjs", ".github/scripts/change-classes.mjs", ".github/scripts/tier.mjs"]) {
+      assert.ok(files.includes(file), "闭包里缺 " + file + "：" + files.join("、"));
+    }
+  });
+  test("localImports 扫全文、不分注释和代码（宁可多算）：行注释、块注释里带引号的相对路径也算进去，裸模块名和 node: 不算", () => {
+    const text = '// 例如 import { a } from "./in-line-comment.mjs"\n/* 又如 import("../in-block-comment.mjs") */\nimport "./side-effect.mjs";\nimport fs from "node:fs";\nimport pg from "pg";\n';
+    assert.deepEqual(localImports(text).sort(), ["../in-block-comment.mjs", "./in-line-comment.mjs", "./side-effect.mjs"]);
   });
   test("main 固定成一个提交号：提示词、档位、执行器都按提交号读，不再读 origin/main:…（读到 main 上之后前进也不会混进来）", async () => {
     const world = makeWorld(named("pin"), { cli: { claude: [answer("approve")] } });
@@ -747,6 +863,19 @@ describe("--local-commit、submit-local、prepare-manual、submit-manual、exemp
     assert.equal(payload.pr, "12");
     assert.equal(JSON.parse(Buffer.from(payload.receipt, "base64url").toString()).pr, 12);
   });
+  test("驾驶舱里的地基返修分支 stage-0-<后缀>：--local-commit 照样能审，回执记在 local/review/stage-0/、headRef 是 stage-0；推回 stage-0 之后 submit-local 认 PR 头（编号前后带空白也认）；别的 stage-0 开头的名字不认", async () => {
+    const world = foundation();
+    world.state.branch = "stage-0-81ab164f";
+    assert.equal(await world.go("review", "--local-commit", "--author", "openai"), 0, world.printed.join("\n"));
+    const receipt = world.readRound("stage-0", 1, "receipt.json");
+    assert.deepEqual([receipt.kind, receipt.baseRef, receipt.headSha], ["foundation", "main", HEAD]);
+    assert.equal(await world.go("submit-local", "12\n"), 0, world.printed.join("\n"));
+    assert.equal(JSON.parse(workflowRuns(world)[0].input).pr, "12");
+    const odd = foundation();
+    odd.state.branch = "stage-01";
+    assert.equal(await odd.go("review", "--local-commit", "--author", "openai"), 20);
+    assert.match(odd.printed.at(-1), /worktree-mismatch/);
+  });
   test("submit-local：没有 approve 的回执 → 20", async () => {
     const world = foundation();
     assert.equal(await world.go("submit-local", "12"), 20);
@@ -806,14 +935,24 @@ describe("--local-commit、submit-local、prepare-manual、submit-manual、exemp
     assert.equal(await module.go("exempt", "12"), 2);
     assert.equal(workflowRuns(module).length, 0);
   });
-  test("win32：审查命令行是 .cmd 时经 cmd.exe /d /s /c，windowsVerbatimArguments 为真，参数逐个加双引号", async () => {
+  test("win32：审查命令行是 .cmd 时经 cmd.exe /d /s /c，windowsVerbatimArguments 为真，参数逐个加双引号，整条外面再包一层（/s 会去掉最外面那对）", async () => {
     const world = makeWorld(named("win"), { platform: "win32", cli: { claude: [answer("approve")] } });
     assert.equal(await world.go("review", "12", "--author", "openai"), 0, world.printed.join("\n"));
     const call = world.state.spawns.find((item) => item.command === "cmd.exe" && item.input);
     assert.deepEqual(call.args.slice(0, 3), ["/d", "/s", "/c"]);
     assert.equal(call.windowsVerbatimArguments, true);
-    assert.equal(call.args[3], `"C:\\bin\\claude.cmd" ${CLI_ARGS.claude.map((arg) => `"${arg}"`).join(" ")}`);
+    assert.equal(call.args[3], `""C:\\bin\\claude.cmd" ${CLI_ARGS.claude.map((arg) => `"${arg}"`).join(" ")}"`);
     assert.ok(call.input.includes("MODULE-REVIEW-BODY"));
+  });
+  test("win32：where.exe 先列出 npm 的无扩展名包装（起不来），跳过它，用后面的 .cmd", () => {
+    const io = { platform: "win32", spawn: () => ({ status: 0, stdout: "C:\\npm\\claude\r\nC:\\npm\\claude.cmd\r\n", stderr: "" }) };
+    const call = buildCommand(io, "claude", ["-p"]);
+    assert.equal(call.command, "cmd.exe");
+    assert.equal(call.args[3], '""C:\\npm\\claude.cmd" "-p""');
+    const only = buildCommand({ platform: "win32", spawn: () => ({ status: 0, stdout: "C:\\npm\\claude\r\n", stderr: "" }) }, "claude", ["-p"]);
+    assert.deepEqual([only.command, only.args], ["claude", ["-p"]], "只有无扩展名的包装：照原名交给系统找");
+    const exe = buildCommand({ platform: "win32", spawn: () => ({ status: 0, stdout: "C:\\tools\\codex.exe\r\n", stderr: "" }) }, "codex", ["exec"]);
+    assert.deepEqual([exe.command, exe.windowsVerbatimArguments], ["C:\\tools\\codex.exe", false]);
   });
 });
 
@@ -994,7 +1133,7 @@ describe("repro 与 arbitrate 子命令", () => {
     assert.match(readFileSync(join(world.root, "local", "review", "shop", "latest.md"), "utf8"), /复现核对[\s\S]*reproduced/);
     assert.ok(world.state.gitCalls.some((args) => args[0] === "worktree" && args[1] === "remove"));
   });
-  test("整体退出码：一条复现 → 0；一条复现不出、一条 unverified → 10；全部复现不出 → 10", async () => {
+  test("整体退出码：每一条都复现 → 0；只要有一条没确认复现 → 10（交仲裁）", async () => {
     const two = [must({ id: "F1", repro: REPRO }), must({ id: "F2", summary: "另一条", repro: "npx playwright test" })];
     const mixed = await reviewed("repro2", { musts: two });
     runner(mixed, () => ({ status: 0, stdout: "", stderr: "", signal: null }));
@@ -1005,8 +1144,11 @@ describe("repro 与 arbitrate 子命令", () => {
     assert.equal(await all.go("repro", "12"), 10);
     const one = await reviewed("repro4", { musts: two });
     runner(one, (command, args) => (args.includes("install") ? { status: 0, stdout: "", stderr: "", signal: null } : failing()));
-    assert.equal(await one.go("repro", "12"), 0);
+    assert.equal(await one.go("repro", "12"), 10);
     assert.deepEqual(one.readRound("shop", 1, "repro.json").results.map((item) => item.result), ["reproduced", "unverified"]);
+    const both = await reviewed("repro4b", { musts: [must({ id: "F1", repro: REPRO }), must({ id: "F2", summary: "另一条", repro: REPRO })] });
+    runner(both, (command, args) => (args.includes("install") ? { status: 0, stdout: "", stderr: "", signal: null } : failing()));
+    assert.equal(await both.go("repro", "12"), 0);
   });
   test("退出 1 且输出含 No test files found → unverified（no-match），不计复现；install 失败 → 全部 unverified（install）；超过 5 条的记 limit", async () => {
     const noMatch = await reviewed("repro5");
@@ -1019,7 +1161,7 @@ describe("repro 与 arbitrate 子命令", () => {
     assert.deepEqual(broken.readRound("shop", 1, "repro.json").results.map((item) => [item.result, item.reason]), [["unverified", "install"]]);
     const many = await reviewed("repro7", { musts: Array.from({ length: 7 }, (_, i) => must({ id: "F" + (i + 1), summary: "问题 " + i, repro: REPRO })) });
     runner(many, (command, args) => (args.includes("install") ? { status: 0, stdout: "", stderr: "", signal: null } : failing()));
-    assert.equal(await many.go("repro", "12"), 0);
+    assert.equal(await many.go("repro", "12"), 10, "超出上限没跑的两条交仲裁");
     const results = many.readRound("shop", 1, "repro.json").results;
     assert.deepEqual(results.slice(0, 5).map((item) => item.result), Array(5).fill("reproduced"));
     assert.deepEqual(results.slice(5).map((item) => [item.result, item.reason]), [["unverified", "limit"], ["unverified", "limit"]]);
@@ -1054,9 +1196,9 @@ describe("repro 与 arbitrate 子命令", () => {
     assert.ok(prompt.includes('"id": "F1"') && prompt.includes('"result": "not-reproduced"'));
     assert.ok(prompt.includes(`只审这个提交号：\`${HEAD}\``));
   });
-  // 本任务之前已经有两次仲裁（r1、r2 各有 receipt.json 与 arbitration.json）；ancestor 为真时它们的头提交是被审提交的祖先。
-  const twoArbitrations = (ancestor) => (world) => {
-    for (const [round, head] of [[1, hex("1")], [2, hex("2")]]) {
+  // 本任务之前已经用完仲裁次数（每轮各有 receipt.json 与 arbitration.json）；ancestor 为真时它们的头提交是被审提交的祖先。
+  const usedUp = (ancestor) => (world) => {
+    for (const [round, head] of Array.from({ length: ARBITRATION_LIMIT }, (_, i) => [i + 1, hex(String(i + 1))])) {
       const dir = join(world.root, "local", "review", "shop", "r" + round);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, "receipt.json"), JSON.stringify({ headSha: head, verdict: "changes" }));
@@ -1064,13 +1206,14 @@ describe("repro 与 arbitrate 子命令", () => {
       if (ancestor) world.state.ancestors.add(`${head}>${HEAD}`);
     }
   };
-  test("arbitrate：已有两次仲裁（都在祖先提交上）→ 11；两次在已不是祖先的旧尝试上 → 不计，正常仲裁", async () => {
-    const full = await reviewed("arb3", { cli: [arbitration([{ id: "F1", ruling: "uphold", reason: "x" }])], pre: twoArbitrations(true) });
+  test("arbitrate：仲裁次数用完（都在祖先提交上）→ 11；在已不是祖先的旧尝试上 → 不计，正常仲裁", async () => {
+    assert.equal(ARBITRATION_LIMIT, 6);
+    const full = await reviewed("arb3", { cli: [arbitration([{ id: "F1", ruling: "uphold", reason: "x" }])], pre: usedUp(true) });
     runner(full, () => ({ status: 0, stdout: "", stderr: "", signal: null }));
     assert.equal(await full.go("repro", "12"), 10);
     assert.equal(await full.go("arbitrate", "12", "--author", "openai"), 11);
     assert.equal(full.state.spawns.filter((call) => call.command === "claude" && call.input).length, 1, "没有再调用命令行");
-    const redone = await reviewed("arb4", { cli: [arbitration([{ id: "F1", ruling: "uphold", reason: "x" }])], pre: twoArbitrations(false) });
+    const redone = await reviewed("arb4", { cli: [arbitration([{ id: "F1", ruling: "uphold", reason: "x" }])], pre: usedUp(false) });
     runner(redone, () => ({ status: 0, stdout: "", stderr: "", signal: null }));
     assert.equal(await redone.go("repro", "12"), 10);
     assert.equal(await redone.go("arbitrate", "12", "--author", "openai"), 0, redone.printed.join("\n"));
@@ -1084,6 +1227,65 @@ describe("repro 与 arbitrate 子命令", () => {
     const missing = await reviewed("arb6");
     assert.equal(await missing.go("arbitrate", "12", "--author", "openai"), 2);
   });
+  const latestOf = (world) => readFileSync(join(world.root, "local", "review", "shop", "latest.md"), "utf8");
+  const rebut = (world, list) => writeFileSync(join(world.root, "local", "review", "shop", "r1", "rebuttal.json"), JSON.stringify(list));
+  const TWO = () => [must({ id: "F1", repro: REPRO }), must({ id: "F2", path: "src/b.ts", summary: "另一条", repro: "npx playwright test" })];
+  const firstFails = (world) => runner(world, (command, args) => (args.includes("install") ? { status: 0, stdout: "", stderr: "", signal: null } : failing()));
+
+  test("逐条处理：一条复现、一条核对不了 → 只把核对不了的交仲裁；驳回 → 4（计一次失败），要修的只列复现那条", async () => {
+    const world = await reviewed("split1", { musts: TWO(), cli: [arbitration([{ id: "F2", ruling: "dismiss", reason: "验收标准里没有" }])] });
+    firstFails(world);
+    assert.equal(await world.go("repro", "12"), 10);
+    assert.equal(await world.go("arbitrate", "12", "--author", "openai"), 4, world.printed.join("\n"));
+    const prompt = world.lastPrompt("claude");
+    const sent = JSON.parse(/## 待仲裁的意见\n\n```json\n([\s\S]*?)\n```/.exec(prompt)[1]);
+    assert.deepEqual(sent.map((item) => item.id), ["F2"], "只送核对不了的那条");
+    assert.match(prompt, /## 验收依据/);
+    const fix = latestOf(world).slice(latestOf(world).indexOf("## 这一轮要修的"));
+    assert.match(fix, /- F1 P2 src\/a\.ts/);
+    assert.doesNotMatch(fix, /- F2 /);
+    assert.match(fix, /计一次失败/);
+  });
+  test("有异议：复现了的也能交仲裁；理由进仲裁提示词；驳回后没有要修的 → 10，维持 → 4", async () => {
+    const dropped = await reviewed("split2", { cli: [arbitration([{ id: "F1", ruling: "dismiss", reason: "超出本板块" }])] });
+    firstFails(dropped);
+    rebut(dropped, [{ id: "F1", reason: "验收标准没要求这个行为" }]);
+    assert.equal(await dropped.go("repro", "12"), 10, dropped.printed.join("\n"));
+    assert.equal(dropped.readRound("shop", 1, "repro.json").results[0].rebuttal, "验收标准没要求这个行为");
+    assert.equal(await dropped.go("arbitrate", "12", "--author", "openai"), 10);
+    assert.ok(dropped.lastPrompt("claude").includes('"rebuttal": "验收标准没要求这个行为"'));
+    const kept = await reviewed("split3", { cli: [arbitration([{ id: "F1", ruling: "uphold", reason: "确有问题" }])] });
+    firstFails(kept);
+    rebut(kept, [{ id: "F1", reason: "我觉得不是问题" }]);
+    assert.equal(await kept.go("repro", "12"), 10);
+    assert.equal(await kept.go("arbitrate", "12", "--author", "openai"), 4);
+  });
+  test("rebuttal.json 写错了（不是数组、编号不对、没理由）→ 不拦流程：忽略、记进 latest.md，照常复现", async () => {
+    for (const [label, bad] of [["split4", {}], ["split5", [{ id: "F9", reason: "x" }]], ["split6", [{ id: "F1", reason: "  " }]]]) {
+      const world = await reviewed(label);
+      firstFails(world);
+      rebut(world, bad);
+      assert.equal(await world.go("repro", "12"), 0, JSON.stringify(bad));
+      assert.match(latestOf(world), /rebuttal\.json 里这些没认/);
+    }
+  });
+  test("要求修改时 latest.md 写出异议文件的位置；第二次要求修改时写出必修条数的变化", async () => {
+    const world = await reviewed("split7", { cli: [answer("changes", [must({ repro: REPRO })])] });
+    assert.match(latestOf(world), /local\/review\/shop\/r1\/rebuttal\.json/);
+    assert.doesNotMatch(latestOf(world), /上一次要求修改时/);
+    assert.equal(await world.go("review", "12", "--author", "openai"), 10, world.printed.join("\n"));
+    assert.match(latestOf(world), /必修 1 条（上一次要求修改时 1 条，其中 1 条那时就有、没修好）/);
+  });
+  test("分块审查里回执放不下的必修项：仲裁后照样列进要修的，不算全部驳回", async () => {
+    const world = await reviewed("split8", { cli: [arbitration([{ id: "F1", ruling: "dismiss", reason: "证据不足" }])] });
+    runner(world, () => ({ status: 0, stdout: "", stderr: "", signal: null }));
+    writeFileSync(join(world.root, "local", "review", "shop", "r1", "chunks.json"), JSON.stringify({ schema: 1, chunks: [{ id: "c1", mode: "reviewed", findings: [
+      { ...must({ id: "C1-F9", summary: "放不下的那条", path: "src/z.ts" }), disposition: "open" }] }] }));
+    assert.equal(await world.go("repro", "12"), 10);
+    assert.equal(await world.go("arbitrate", "12", "--author", "openai"), 0, world.printed.join("\n"));
+    assert.match(latestOf(world), /## 这一轮要修的[\s\S]*- C1-F9 P2 src\/z\.ts：放不下的那条/);
+  });
+
   test("下一轮 review：提示词含“已仲裁（不要原样再提）”，回执里有处置为 dismissed、带 arbitration 的项，并通过 validateReceipt（签发成功）；审查者重新提出同一条（给了新 repro）→ 照常 open", async () => {
     const world = await reviewed("arb7", { cli: [arbitration([{ id: "F1", ruling: "dismiss", reason: "证据不足" }]), answer("approve")] });
     runner(world, () => ({ status: 0, stdout: "", stderr: "", signal: null }));
@@ -1308,5 +1510,396 @@ describe("repro 与 arbitrate 子命令", () => {
         assert.doesNotMatch(world.lastPrompt("claude"), /## 已仲裁（不要原样再提）/);
       }
     });
+  });
+});
+
+describe("复审只看增量（不分块时）", () => {
+  const H9 = hex("9");
+  const musts = [must({ repro: "corepack pnpm vitest run src/a.test.ts" })];
+  // 第一轮要求修改（在 HEAD 上），换到新提交 H9；自 HEAD 以来改过的文件由 moved 给出。
+  const second = async (label, { moved, files, over = {} } = {}) => {
+    const world = makeWorld(named(label), { files, cli: { claude: [answer("changes", musts), answer("approve")] }, ...over });
+    assert.equal(await world.go("review", "12", "--author", "openai"), 10, world.printed.join("\n"));
+    world.state.ancestors.add(`${HEAD}>${H9}`);
+    world.state.pr.headRefOid = H9;
+    world.state.head = H9;
+    world.state.movedSince = { [HEAD]: moved ?? ["src/features/shop/a.ts"] };
+    assert.equal(await world.go("review", "12", "--author", "openai"), 0, world.printed.join("\n"));
+    return world;
+  };
+
+  test("第二轮只看上一次的必修项和之后的改动：提示词带这一节，记 follow-up.json", async () => {
+    const world = await second("delta1");
+    const prompt = world.lastPrompt("claude");
+    assert.match(prompt, /## 这是复审：只看修好没有和新的改动/);
+    assert.ok(prompt.includes(`上一次审的是提交 \`${HEAD}\`（第 1 轮）`) && prompt.includes(`git diff ${HEAD} ${H9} -- src/features/shop/a.ts`), prompt);
+    assert.match(prompt, /- F1 P2 `src\/a\.ts`：边界没处理/);
+    assert.deepEqual(world.readRound("shop", 2, "follow-up.json"), { since: HEAD, round: 1, changed: ["src/features/shop/a.ts"], musts: ["F1"] });
+    assert.ok(world.printed.some((line) => line.startsWith("复审：只看第 1 轮")));
+    assert.doesNotMatch(world.state.spawns.filter((call) => call.command === "claude" && call.input)[0].input, /这是复审/);
+  });
+  test("返修改得很大（超过 15 个文件又超过一半）、更严清单、读不到上一次的提交：整个重审", async () => {
+    const paths = Array.from({ length: 20 }, (_, i) => `src/features/shop/f${i}.ts`);
+    const big2 = await second("delta2", { files: paths.map((filename) => ({ filename, status: "modified" })), moved: paths.slice(0, 16) });
+    assert.doesNotMatch(big2.lastPrompt("claude"), /这是复审/);
+    const strict = await second("delta3", { files: [{ filename: ".github/workflows/ci.yml", status: "modified" }], moved: [".github/workflows/ci.yml"] });
+    assert.doesNotMatch(strict.lastPrompt("claude"), /这是复审/);
+    const unknown = await second("delta4", { over: { movedSince: undefined }, moved: undefined });
+    assert.match(unknown.lastPrompt("claude"), /这是复审/);
+    const lost = makeWorld(named("delta5"), { cli: { claude: [answer("changes", musts), answer("approve")] } });
+    assert.equal(await lost.go("review", "12", "--author", "openai"), 10);
+    lost.state.ancestors.add(`${HEAD}>${H9}`);
+    lost.state.pr.headRefOid = H9;
+    lost.state.head = H9;
+    assert.equal(await lost.go("review", "12", "--author", "openai"), 0);
+    assert.doesNotMatch(lost.lastPrompt("claude"), /这是复审/);
+  });
+});
+
+describe("和端到端测试同时进行（本地版）：报告没出时先不签发", () => {
+  const notYet = { e2e: [] };
+  const report = [{ databaseId: 900, conclusion: "success" }];
+  const passed = [{ name: "verify", state: "SUCCESS", link: "" }, { name: "e2e", state: "SUCCESS", link: "" }];
+  // 端到端测试跑完了：报告下得到，e2e 那项检查通过。
+  const arrive = (world) => { world.state.e2e = report; world.state.checks = passed; };
+  const held = async (label, cli = []) => {
+    const world = makeWorld(named(label), { ...notYet, cli: { claude: [answer("approve"), ...cli] } });
+    assert.equal(await world.go("review", "12", "--author", "openai"), 3, world.printed.join("\n"));
+    return world;
+  };
+
+  test("代码审过、报告没出、必过检查没过完：退出 3，不触发签发；材料写明界面之后单独看；latest.md 说明接下来做什么", async () => {
+    const world = await held("held1");
+    assert.equal(workflowRuns(world).length, 0);
+    assert.equal(world.readRound("shop", 1, "held.json").headSha, HEAD);
+    assert.match(readFileSync(join(world.root, "local", "review", "shop", "r1", "materials.md"), "utf8"), /检查可能还在跑[\s\S]*清单第 9 条这一轮不用看/);
+    assert.match(readFileSync(join(world.root, "local", "review", "shop", "latest.md"), "utf8"), /还没签发[\s\S]*再运行 review 命令/);
+    assert.equal(await world.go("review", "12", "--author", "openai"), 3, "报告还没出：不重新审查，接着等");
+    assert.equal(world.state.spawns.filter((call) => call.command === "claude" && call.input).length, 1);
+  });
+  test("报告到了：另起一次只看截图的核对，通过 → 并进同一份回执签发，退出 0", async () => {
+    const world = await held("held2", [answer("approve")]);
+    arrive(world);
+    assert.equal(await world.go("review", "12", "--author", "openai"), 0, world.printed.join("\n"));
+    assert.match(world.lastPrompt("claude"), /^VISUAL-BODY[\s\S]*e2e 报告在 `[^`]*r1[\\/]e2e`/);
+    assert.equal(workflowRuns(world).length, 1);
+    assert.equal(world.rounds("shop").length, 1, "不另开一轮");
+    assert.equal(await world.go("review", "12", "--author", "openai"), 0);
+    assert.match(world.printed.at(-1), /already signed/);
+  });
+  test("核对发现界面问题：结论改成 changes，意见编号 V1，退出 10", async () => {
+    const world = await held("held3", [answer("changes", [must({ id: "F1", path: "src/app/page.tsx", summary: "提交按钮点不了", repro: "看 e2e 报告：home.png" })])]);
+    arrive(world);
+    assert.equal(await world.go("review", "12", "--author", "openai"), 10, world.printed.join("\n"));
+    const receipt = world.readRound("shop", 1, "receipt.json");
+    assert.deepEqual([receipt.verdict, receipt.findings.map((item) => [item.id, item.kind, item.disposition])], ["changes", [["V1", "must", "open"]]]);
+    const sent = JSON.parse(Buffer.from(JSON.parse(workflowRuns(world).at(-1).input).receipt, "base64url").toString("utf8"));
+    assert.equal(sent.verdict, "changes");
+    assert.match(readFileSync(join(world.root, "local", "review", "shop", "latest.md"), "utf8"), /V1 P2 src\/app\/page\.tsx：提交按钮点不了/);
+  });
+  test("核对没做成：不签发（退出 3），连着三次没做成按审查做不了退出 20；做成一次就签发", async () => {
+    const failed = await held("held4", []);
+    arrive(failed);
+    assert.equal(await failed.go("review", "12", "--author", "openai"), 3, failed.printed.join("\n"));
+    assert.equal(await failed.go("review", "12", "--author", "openai"), 3);
+    assert.equal(workflowRuns(failed).length, 0);
+    assert.equal(await failed.go("review", "12", "--author", "openai"), 20);
+    assert.match(failed.printed.at(-1), /visual-check-failed/);
+    failed.state.cli.claude.push(answer("approve"));
+    assert.equal(await failed.go("review", "12", "--author", "openai"), 0, failed.printed.join("\n"));
+    assert.equal(workflowRuns(failed).length, 1);
+  });
+  test("e2e 失败（会重跑）：接着等，不拿失败那次的产物核对；重跑通过后再核对", async () => {
+    const world = await held("held11", [answer("approve")]);
+    world.state.e2e = report;
+    world.state.checks = [{ name: "e2e", state: "FAILURE", link: "" }];
+    assert.equal(await world.go("review", "12", "--author", "openai"), 3, world.printed.join("\n"));
+    assert.equal(workflowRuns(world).length, 0);
+    arrive(world);
+    assert.equal(await world.go("review", "12", "--author", "openai"), 0, world.printed.join("\n"));
+    assert.equal(world.state.spawns.filter((call) => call.command === "claude" && call.input).length, 2, "通过后核对一次界面");
+  });
+  test("产物里只有部署记录、没有测试结果：不算报告，写明没核对", async () => {
+    const world = makeWorld(named("held13"), { ...notYet, checks: passed, cli: { claude: [answer("approve")] } });
+    world.state.e2e = report;
+    world.state.downloads["900/playwright-" + HEAD] = { "e2e-binding.json": {} };
+    assert.equal(await world.go("review", "12", "--author", "openai"), 0, world.printed.join("\n"));
+    assert.match(readFileSync(join(world.root, "local", "review", "shop", "r1", "materials.md"), "utf8"), /没有测试结果/);
+    assert.match(readFileSync(join(world.root, "local", "review", "shop", "latest.md"), "utf8"), /界面没有核对/);
+  });
+  test("必过检查都过了但报告取不到：按无法核对签发，写明没核对；e2e 已经通过、或极简档：不等", async () => {
+    const green = await held("held5");
+    writeFileSync(join(green.root, "ci-head-file"), HEAD + "\n");
+    assert.equal(await green.go("review", "12", "--author", "openai"), 0, green.printed.join("\n"));
+    assert.match(readFileSync(join(green.root, "local", "review", "shop", "latest.md"), "utf8"), /界面没有核对/);
+    const finished = makeWorld(named("held14"), { ...notYet, checks: passed, cli: { claude: [answer("approve")] } });
+    assert.equal(await finished.go("review", "12", "--author", "openai"), 0, finished.printed.join("\n"));
+    const minimal = makeWorld(named("held12"), { ...notYet, tier: "minimal", cli: { claude: [answer("approve")] } });
+    assert.equal(await minimal.go("review", "12", "--author", "openai"), 0, minimal.printed.join("\n"));
+  });
+  test("审查完的时候报告已经出了：同一次运行里直接核对、签发", async () => {
+    const world = makeWorld(named("held6"), { ...notYet, cli: { claude: [(input) => { arrive(world); world.state.cli.claude.shift(); return answer("approve"); }, answer("approve")] } });
+    assert.equal(await world.go("review", "12", "--author", "openai"), 0, world.printed.join("\n"));
+    assert.equal(world.state.spawns.filter((call) => call.command === "claude" && call.input).length, 2);
+  });
+  test("要求修改照常签发；云端版、必过检查已过完：不等报告", async () => {
+    const changes = makeWorld(named("held7"), { ...notYet, cli: { claude: [answer("changes", [must()])] } });
+    assert.equal(await changes.go("review", "12", "--author", "openai"), 10, changes.printed.join("\n"));
+    const cloud = makeWorld(named("held8"), { ...notYet, executor: "cloud", cli: { claude: [answer("approve")] } });
+    assert.equal(await cloud.go("review", "12", "--author", "openai"), 0, cloud.printed.join("\n"));
+    const done = makeWorld(named("held9"), { ...notYet, cli: { claude: [answer("approve")] } });
+    writeFileSync(join(done.root, "ci-head-file"), HEAD + "\n");
+    assert.equal(await done.go("review", "12", "--author", "openai"), 0, done.printed.join("\n"));
+    const stale = makeWorld(named("held10"), { cli: { claude: [answer("approve")] } });
+    writeFileSync(join(stale.root, "ci-head-file"), hex("e") + "\n");
+    assert.equal(await stale.go("review", "12", "--author", "openai"), 0, "本地版不看上一轮留下的记号");
+  });
+});
+
+describe("分块审查（改动太大、一遍看不完时）", () => {
+  const H1 = HEAD;
+  const H2 = hex("1");
+  const H3 = hex("2");
+  // 70 个手写文件：src/adapters/ 15 个、src/lib/ledger/ 30 个、src/lib/positions/ 25 个 → C1、C2、C3 三块加"块与块之间"。
+  const BIG = [
+    ...Array.from({ length: 15 }, (_, i) => `src/adapters/x${i}.ts`), ...Array.from({ length: 30 }, (_, i) => `src/lib/ledger/a${i}.ts`),
+    ...Array.from({ length: 25 }, (_, i) => `src/lib/positions/p${i}.ts`),
+  ];
+  const nameStatus = (paths) => paths.map((path) => `M\0${path}\0`).join("");
+  // 按提示词里"你负责 <块>「"回答；没列出的块给 approve。
+  const byChunk = (map) => (input) => {
+    for (const [tag, reply] of Object.entries(map)) if (input.includes(`你负责 ${tag}「`)) return typeof reply === "function" ? reply(input) : reply;
+    return answer("approve");
+  };
+  const ledgerMust = must({ path: "src/lib/ledger/a1.ts", summary: "金额舍入方向错了", repro: "node --test test/a.mjs" });
+  const big = (label, { paths = BIG, deleted = [], attrs = null, reply = byChunk({}) } = {}) => {
+    const world = makeWorld(named(label), {
+      executor: "local", tier: "standard", localDiff: nameStatus(paths) + deleted.map((path) => `D\0${path}\0`).join(""), pr: { headRefName: "stage-0", baseRefName: "main", headRefOid: HEAD },
+      available: ["claude", "codex"], cli: { claude: [reply], codex: [] }, blobs: attrs === null ? {} : { [HEAD + ":.gitattributes"]: attrs },
+    });
+    world.state.branch = "stage-0";
+    return world;
+  };
+  const prompts = (world) => world.state.spawns.filter((call) => call.command === "claude" && call.input).map((call) => call.input);
+  const review = (world) => world.go("review", "--local-commit", "--author", "openai");
+  const latestMd = (world) => readFileSync(join(world.root, "local", "review", "stage-0", "latest.md"), "utf8");
+  // 换到下一个被审提交：之前的提交都是它的祖先，自 since 以来改过的路径由 moved 给出。
+  const advance = (world, head, moved) => {
+    for (const older of [H1, H2, H3]) if (older !== head) world.state.ancestors.add(older + ">" + head);
+    world.state.head = head;
+    world.state.movedSince = { ...(world.state.movedSince ?? {}), ...moved };
+  };
+
+  test("门槛：手写文件不超过 60 个不分块；生成的文件（.gitattributes 标 linguist-generated）不算进门槛", async () => {
+    assert.equal(CHUNK_TRIGGER, 60);
+    const small = big("cut60", { paths: BIG.slice(0, 60) });
+    assert.equal(await review(small), 0, small.printed.join("\n"));
+    assert.equal(prompts(small).length, 1);
+    assert.ok(!existsSync(join(small.root, "local", "review", "stage-0", "r1", "chunks.json")));
+    assert.doesNotMatch(prompts(small)[0], /分块审查/);
+    const data = Array.from({ length: 30 }, (_, i) => `e2e/fixtures/scenarios/s${i}.json`);
+    const mixed = big("cutgen", { paths: [...BIG.slice(0, 50), ...data], attrs: "# 场景数据由脚本生成\ne2e/fixtures/scenarios/** linguist-generated\n" });
+    assert.equal(await review(mixed), 0, mixed.printed.join("\n"));
+    assert.equal(prompts(mixed).length, 1, "50 个手写文件，不分块");
+  });
+
+  test(".gitattributes 的写法：不含 / 的按文件名在任何一层匹配，含 / 的从根算，** 跨目录，后写的行优先，-linguist-generated 取消", () => {
+    const is = generatedMatcher("*.snap linguist-generated\n/e2e/data/** linguist-generated=true\nsrc/**/gen-*.ts linguist-generated\ne2e/data/keep.json -linguist-generated\nlib/ linguist-generated\n");
+    assert.ok(is("a/b/c.snap") && is("c.snap"));
+    assert.ok(is("e2e/data/x/y.json") && !is("x/e2e/data/y.json"));
+    assert.ok(is("src/gen-a.ts") && is("src/a/b/gen-b.ts") && !is("src/a/agen-b.ts"));
+    assert.ok(!is("e2e/data/keep.json"), "后写的 -linguist-generated 取消");
+    assert.ok(!is("lib/a.ts"), "以 / 结尾的模式不匹配文件");
+    assert.equal(attrPattern('"a b"'), null);
+    assert.ok(!generatedMatcher(null)("a.ts"));
+  });
+
+  test("分块：按目录分成 C1～C3 加块与块之间，每块一次调用；结论合成一份回执，意见编号带块；latest.md 每块一行加全部必修项", async () => {
+    const world = big("split", { reply: byChunk({ C2: answer("changes", [ledgerMust, suggest({ path: "src/lib/ledger/a2.ts" })]) }) });
+    assert.equal(await review(world), 10, world.printed.join("\n"));
+    const sent = prompts(world);
+    assert.equal(sent.length, 4);
+    assert.ok(sent.some((text) => text.includes("你负责 C1「src/adapters/」") && text.includes("- `src/adapters/x0.ts`") && !text.includes("src/lib/ledger/a0.ts`")));
+    assert.ok(sent.some((text) => text.includes("你负责 C2「src/lib/ledger/」")));
+    assert.ok(sent.some((text) => text.includes("你负责 S「块与块之间」") && text.includes("块内部的问题不用报")));
+    for (const text of sent) {
+      assert.match(text, /这次改动有 70 个手写文件，一遍看不完，分成 4 块/);
+      assert.match(text, /这一块只由你审：把必修问题尽量列全/);
+      assert.ok(text.indexOf("## 分块审查") < text.indexOf(OUTPUT_MD.trimEnd()), "分块说明在格式说明之前");
+    }
+    const receipt = world.readRound("stage-0", 1, "receipt.json");
+    assert.equal(receipt.verdict, "changes");
+    assert.deepEqual(receipt.findings.map((item) => item.id), ["C2-F1", "C2-F2"]);
+    assert.match(receipt.reviewerSession, /^claude-/);
+    const chunks = world.readRound("stage-0", 1, "chunks.json");
+    assert.deepEqual(chunks.chunks.map((item) => [item.id, item.files.length, item.mode, item.verdict]), [["c1", 15, "full", "approve"], ["c2", 30, "full", "changes"], ["c3", 25, "full", "approve"], ["seam", 0, "full", "approve"]]);
+    const latest = latestMd(world);
+    assert.match(latest, /分块审查/);
+    assert.match(latest, /\| C2 src\/lib\/ledger\/ \| 30 \| 完整审查 \| changes \| 1 \|/);
+    assert.match(latest, /- \[open\] C2-F1 P2 src\/lib\/ledger\/a1\.ts：金额舍入方向错了/);
+    assert.ok(world.printed.some((line) => line.startsWith("分块审查：手写 70 个文件，分 4 块；这一轮审 4 块（完整 4、复审 0），沿用 0 块的通过。")));
+  });
+
+  test("下一轮：没改、上次通过的块沿用不再审；改过的块复审，只看上次的必修项和自上次以来的改动", async () => {
+    let fixed = false;
+    const world = big("delta", { reply: byChunk({ C2: () => (fixed ? answer("approve") : answer("changes", [ledgerMust])) }) });
+    assert.equal(await review(world), 10);
+    fixed = true;
+    advance(world, H2, { [H1]: ["src/lib/ledger/a1.ts"] });
+    const before = prompts(world).length;
+    assert.equal(await review(world), 0, world.printed.join("\n"));
+    const sent = prompts(world).slice(before);
+    assert.equal(sent.length, 2, "只审 C2 和块与块之间");
+    const c2 = sent.find((text) => text.includes("你负责 C2「"));
+    assert.ok(c2.includes(`这是复审：这一块在提交 \`${H1}\` 上审过`));
+    assert.ok(c2.includes(`\`git diff ${H1} ${H2} -- <上面这一块的文件>\``));
+    assert.match(c2, /- C2-F1 P2 `src\/lib\/ledger\/a1\.ts`：金额舍入方向错了/);
+    assert.ok(sent.some((text) => text.includes("你负责 S「") && text.includes(`\`git diff ${H1} ${H2}\``)));
+    const chunks = world.readRound("stage-0", 2, "chunks.json");
+    assert.deepEqual(chunks.chunks.map((item) => [item.id, item.mode, item.verdict]), [["c1", "carried", "approve"], ["c2", "delta", "approve"], ["c3", "carried", "approve"], ["seam", "delta", "approve"]]);
+    assert.equal(chunks.chunks[0].reviewedHead, H1, "沿用的块记的是它真正审过的提交");
+    assert.equal(world.readRound("stage-0", 2, "receipt.json").verdict, "approve");
+    assert.match(latestMd(world), /\| C1 src\/adapters\/ \| 15 \| 沿用（自 aaaaaaaaaaaa 起没改） \| approve \| 0 \|/);
+  });
+
+  test("分块：删掉的文件进对应块的清单、单独列出让那一块逐个核对；只有删除的块也审", async () => {
+    const world = big("deleted", { deleted: ["src/lib/ledger/old.ts", ".github/workflows/verify.yml"] });
+    assert.equal(await review(world), 0, world.printed.join("\n"));
+    const sent = prompts(world);
+    const c2 = sent.find((text) => text.includes("你负责 C2「"));
+    assert.ok(c2.includes("这一块里删掉的文件（1 个）") && c2.includes("- `src/lib/ledger/old.ts`"), "同目录的删除归进那一块");
+    const cx = sent.find((text) => text.includes("你负责 CX「其他文件」"));
+    assert.ok(cx && cx.includes("没有现有的文件，只有删除") && cx.includes("- `.github/workflows/verify.yml`"), "只有删除的块没有被丢掉");
+    const records = world.readRound("stage-0", 1, "chunks.json").chunks;
+    assert.deepEqual(records.find((item) => item.id === "extra").files, [".github/workflows/verify.yml"]);
+    assert.match(latestMd(world), /\| CX 其他文件 \| 1（删 1） \|/);
+  });
+
+  test("沿用块的划分：之后新加的文件按目录归进原来的块，归不进的放进“其他文件”（CX）", () => {
+    const changes = BIG.map((path) => ({ path, status: "M" }));
+    const first = planChunks({ changes });
+    assert.deepEqual(first.chunks.map((item) => item.id), ["c1", "c2", "c3", "seam"]);
+    const previous = { chunks: first.chunks };
+    const next = planChunks({ changes: [...changes, { path: "src/lib/ledger/new.ts", status: "A" }, { path: "scripts/seed.mjs", status: "A" }], previous });
+    assert.deepEqual(next.chunks.map((item) => item.id), ["c1", "c2", "c3", "extra", "seam"]);
+    assert.ok(next.chunks[1].files.includes("src/lib/ledger/new.ts"));
+    assert.deepEqual(next.chunks[3].files, ["scripts/seed.mjs"]);
+    assert.equal(chunkTag("extra"), "CX");
+    assert.deepEqual(planChunks({ changes: changes.slice(0, 10), previous }).chunks.map((item) => item.id), ["c1", "seam"], "分过块的任务之后一直分块，空了的块不列");
+  });
+
+  test("按目录拆分：一个目录放不下就按下一层拆，同一层的文件按每块至多 40 个切开；相邻的小份拼进同一块", () => {
+    assert.equal(CHUNK_MAX, 40);
+    const flat = splitChunks(Array.from({ length: 100 }, (_, i) => `data/f${String(i).padStart(3, "0")}.ts`));
+    assert.deepEqual(flat.map((chunk) => chunk.files.length), [40, 40, 20]);
+    const small = splitChunks(["a/x.ts", "b/y.ts", "c/z.ts"]);
+    assert.deepEqual(small, [{ prefixes: ["a/", "b/", "c/"], files: ["a/x.ts", "b/y.ts", "c/z.ts"] }]);
+  });
+
+  test("生成的数据单独一块：不逐行审，只审生成脚本、抽查几份", async () => {
+    const data = Array.from({ length: 30 }, (_, i) => `e2e/fixtures/scenarios/s${i}.json`);
+    const world = big("gen", { paths: [...BIG, ...data], attrs: "e2e/fixtures/scenarios/** linguist-generated\n" });
+    assert.equal(await review(world), 0, world.printed.join("\n"));
+    const gen = prompts(world).find((text) => text.includes("你负责 G「生成的数据」"));
+    assert.ok(gen && gen.includes("不逐行审") && gen.includes("找到生成它们的脚本") && gen.includes("- `e2e/fixtures/scenarios/s0.json`"));
+    assert.match(gen, /这次改动有 70 个手写文件，另有 30 个标成生成的文件，一遍看不完，分成 5 块/);
+    assert.ok(!prompts(world).some((text) => text.includes("你负责 C") && text.includes("- `e2e/fixtures/scenarios/s0.json`")), "生成的文件不进按目录分的块");
+  });
+
+  test("熔断按块算：同一块在三个不同的被审提交上都要求修改 → 12；不同的块轮流要求修改 → 仍是 10", async () => {
+    const stuck = big("stuck", { reply: byChunk({ C2: answer("changes", [ledgerMust]) }) });
+    assert.equal(await review(stuck), 10);
+    advance(stuck, H2, { [H1]: ["src/lib/ledger/a1.ts"] });
+    assert.equal(await review(stuck), 10, "第二次要求修改：还能再修");
+    advance(stuck, H3, { [H2]: ["src/lib/ledger/a1.ts"] });
+    assert.equal(await review(stuck), 12, stuck.printed.join("\n"));
+    assert.match(latestMd(stuck), /C2 src\/lib\/ledger\/ 在三个不同的被审提交上都要求修改：修了两轮还没过，升级（退出 12）/);
+
+    let phase = 1;
+    const p1 = must({ path: "src/lib/positions/p1.ts", summary: "持仓没去重", repro: "node --test test/a.mjs" });
+    const x1 = must({ path: "src/adapters/x1.ts", summary: "超时没重试", repro: "node --test test/a.mjs" });
+    const rotating = big("rotate", { reply: byChunk({ C2: () => (phase === 1 ? answer("changes", [ledgerMust]) : answer("approve")), C3: () => (phase === 2 ? answer("changes", [p1]) : answer("approve")), C1: () => (phase === 3 ? answer("changes", [x1]) : answer("approve")) }) });
+    assert.equal(await review(rotating), 10);
+    phase = 2;
+    advance(rotating, H2, { [H1]: ["src/lib/ledger/a1.ts", "src/lib/positions/p1.ts"] });
+    assert.equal(await review(rotating), 10);
+    phase = 3;
+    advance(rotating, H3, { [H2]: ["src/lib/positions/p1.ts", "src/adapters/x1.ts"], [H1]: ["src/lib/ledger/a1.ts", "src/lib/positions/p1.ts", "src/adapters/x1.ts"] });
+    assert.equal(await review(rotating), 10, "每块只要求修改过一次，不熔断");
+    assert.equal(MAX_CHUNKED_FIX_ROUNDS, 5);
+  });
+
+  test("审到一半停下（某块两次都调用失败）→ 20；原样再运行只补审没审成的块，还是同一轮", async () => {
+    let down = true;
+    const world = big("resume", { reply: byChunk({ C3: () => (down ? null : answer("approve")) }) });
+    assert.equal(await review(world), 20);
+    assert.match(world.printed.at(-1), /C3 没审成：审查命令行调用失败。已审完的块存在 .*chunks，原样再运行只补审没审成的块/);
+    assert.ok(!existsSync(join(world.root, "local", "review", "stage-0", "r1", "receipt.json")));
+    down = false;
+    const before = prompts(world).length;
+    assert.equal(await review(world), 0, world.printed.join("\n"));
+    const sent = prompts(world).slice(before);
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0].includes("你负责 C3「"));
+    assert.deepEqual(world.rounds("stage-0"), ["r1"]);
+  });
+
+  test("回执放不下全部必修项：先丢建议项，再从最后往前丢必修项（至少留一条）；latest.md 列全，照样要修", async () => {
+    const many = (dir, count) => Array.from({ length: count }, (_, i) => must({ id: "F" + (i + 1), path: `src/${dir}/m${i}.ts`, summary: `第 ${i + 1} 处没处理`, repro: "node --test test/a.mjs" }));
+    const world = big("trunc", { reply: byChunk({ C1: answer("changes", many("adapters", 15)), C2: answer("changes", many("lib/ledger", 15)), C3: answer("changes", [...many("lib/positions", 15), suggest()]) }) });
+    assert.equal(await review(world), 10, world.printed.join("\n"));
+    const receipt = world.readRound("stage-0", 1, "receipt.json");
+    assert.equal(receipt.findings.length, 40);
+    assert.equal(receipt.truncated, 6);
+    assert.ok(receipt.findings.every((item) => item.kind === "must"));
+    const latest = latestMd(world);
+    assert.equal(latest.split("\n").filter((line) => line.startsWith("- [open] C")).length, 45);
+    assert.match(latest, /有 6 条意见没放进回执；上面列的必修项是全的，照样要修/);
+    const fitted = fitReceipt({ ...receipt, findings: [must({ id: "A1" }), must({ id: "A2", severity: "P3" })].map((item) => ({ ...item, disposition: "open" })), truncated: 0 }, null, { dropMusts: true });
+    assert.equal(fitted.findings.length, 2, "放得下就不丢");
+  });
+
+  test("每块的回复：结论和意见对不上（approve 却有 must、changes 却没有 must、must 没写 repro）按格式不对重问", () => {
+    assert.deepEqual(parseChunkOutput(answer("approve", [must()])).errors, ["verdict-findings"]);
+    assert.deepEqual(parseChunkOutput(answer("changes", [suggest()])).errors, ["verdict-findings"]);
+    assert.deepEqual(parseChunkOutput(answer("changes", [must({ repro: " " })])).errors, ["missing-repro"]);
+    assert.deepEqual(parseChunkOutput(answer("changes", [must()])).errors, []);
+  });
+
+  test("沿用的判定：读不出自上次以来的改动当作改过；上次的必修项都被仲裁驳回、文件也没改，算通过沿用", () => {
+    const chunk = { id: "c2", kind: "dir", touched: ["src/lib/ledger/a1.ts"] };
+    const finding = { ...ledgerMust, id: "C2-F1", disposition: "open" };
+    const previous = { chunks: [{ id: "c2", reviewedHead: H1, verdict: "changes", files: ["src/lib/ledger/a1.ts"], findings: [finding] }] };
+    assert.equal(decideChunk(chunk, previous, { changedSince: () => null }).mode, "delta");
+    assert.equal(decideChunk(chunk, previous, { changedSince: () => [] }).mode, "delta", "必修项还在：复审");
+    assert.equal(decideChunk(chunk, previous, { changedSince: () => [], dismissedKeys: new Set([findingKey(finding)]) }).mode, "carried");
+    assert.equal(decideChunk(chunk, null, { changedSince: () => [] }).mode, "full");
+  });
+
+  test("PR 也按同一条规则分块：合成的回执提交一次签发；已签发的批准再运行直接 0", async () => {
+    const world = makeWorld(named("prchunk"), { files: BIG.map((filename) => ({ filename, status: "modified" })), cli: { claude: [byChunk({})] } });
+    assert.equal(await world.go("review", "12", "--author", "openai"), 0, world.printed.join("\n"));
+    assert.equal(prompts(world).length, 4);
+    assert.equal(workflowRuns(world).length, 1);
+    const payload = JSON.parse(workflowRuns(world)[0].input);
+    const receipt = JSON.parse(Buffer.from(payload.receipt, "base64url").toString("utf8"));
+    assert.deepEqual([receipt.verdict, receipt.kind, receipt.reviewerTool], ["approve", "module", "claude-cli"]);
+    assert.equal(await world.go("review", "12", "--author", "openai"), 0);
+    assert.equal(prompts(world).length, 4, "已签发，不再审");
+  });
+
+  test("地基不分块时也在第三个要求修改的提交上升级（标准清单也算）：地基的审查修复不占失败次数", async () => {
+    const world = makeWorld(named("fstd"), {
+      executor: "local", tier: "standard", localDiff: "M\0src/a.ts\0", pr: { headRefName: "stage-0", baseRefName: "main", headRefOid: HEAD },
+      available: ["claude", "codex"], cli: { claude: [() => answer("changes", [must()])], codex: [] },
+    });
+    world.state.branch = "stage-0";
+    assert.equal(await review(world), 10, world.printed.join("\n"));
+    assert.equal(world.readRound("stage-0", 1, "receipt.json").checklist, "standard");
+    advance(world, H2, {});
+    assert.equal(await review(world), 10);
+    advance(world, H3, {});
+    assert.equal(await review(world), 12);
+    assert.match(latestMd(world), /修了两轮还没过，升级（退出 12）/);
   });
 });

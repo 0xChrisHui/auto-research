@@ -17,6 +17,8 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 POOL_DIR=local/pool
 SLOTS="1 2 3 4 5 6"
 PROTECTED_BRANCHES="main integration smoke-base stage-0"
+# 本地版（.ai/executor 写着 local）：地基也由总控在池位里做（.ai/goals/foundation.md），stage-0 不保护
+if [[ "$(head -n 1 .ai/executor 2>/dev/null | tr -d '[:space:]')" == local ]]; then PROTECTED_BRANCHES="main integration smoke-base"; fi
 # 游离 HEAD 的池位一律不由普通 release 回收（判定表第 7 条）：说明文字是常量，release --abandon 靠它放行（cmd_release 的 case），改字时两处一起改。
 MSG_DETACHED_KEEP='游离池位请先把提交落到分支再回收（或 --abandon）'
 die() { printf '%s\n' "$2" >&2; exit "$1"; }
@@ -53,7 +55,7 @@ same_path() {
 }
 
 # 只在主副本根目录放行：不是工作树（--git-dir 等于 --git-common-dir），也不嵌套在别的仓库里
-# （local/run/ 的执行副本、local/pool/ 下的东西都会被拒）。
+# （local/pool/ 下的池位、嵌套的克隆都会被拒）。
 require_main_root() {
   local info gd outer top=''
   gd=''
@@ -62,7 +64,7 @@ require_main_root() {
   outer=$(git -C .. rev-parse --is-inside-work-tree 2>/dev/null) || outer=''
   if [[ -z "$top" || -z "$gd" || "$gd" != "$COMMON_DIR" || "$outer" == true ]]; then
     COMMON_DIR=''
-    die 1 '只能在主副本根目录运行（这里是池位、执行副本或嵌套在别的仓库里的克隆）。'
+    die 1 '只能在主副本根目录运行（这里是池位或嵌套在别的仓库里的克隆）。'
   fi
   MAIN_ROOT=$top
 }

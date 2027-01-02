@@ -47,7 +47,7 @@ function setup(name, { tier, table }) {
   fs.writeFileSync(join(state, "b.json"), JSON.stringify(makeLedger({ deliveryBase: base }), null, 2) + "\n");
   const repo = join(dir, "clone");
   fs.mkdirSync(repo);
-  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe" });
+  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe", windowsHide: true });
   git("init", "-q", "-b", "main");
   fs.mkdirSync(join(repo, "docs"), { recursive: true });
   fs.writeFileSync(join(repo, "docs", "tier.md"), "tier: " + tier + "\n");
@@ -72,6 +72,7 @@ function start(world) {
       CEZAR_API_URL: "http://127.0.0.1:9", GIT_TERMINAL_PROMPT: "0", NODE_OPTIONS: "--import=" + preload,
       FAKE_GH_TABLE: world.tablePath, FAKE_GH_LOG: world.logPath,
     },
+    windowsHide: true,
   });
   return { ...result, log: fs.existsSync(world.logPath) ? fs.readFileSync(world.logPath, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [] };
 }
@@ -133,7 +134,7 @@ describe("提交服务的实际入口：规则集登记 independent-review（7b-
 
   test("5b origin/main 上没有 docs/tier.md（规则集读得出）：入口在读交付分支那一步就停，退出码 78（The development tier could not be read from main），不是 Required integration rules are missing，也没有读规则集", () => {
     const w = setup("no-tier", { tier: "high", table: { "rules/branches/integration": rules(FIXED) } });
-    const git = (...args) => execFileSync("git", ["-C", w.repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe" });
+    const git = (...args) => execFileSync("git", ["-C", w.repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe", windowsHide: true });
     git("rm", "-q", "docs/tier.md");
     git("commit", "-q", "-m", "drop the tier file");
     const result = start(w);

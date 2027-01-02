@@ -90,7 +90,7 @@ function checkRehearsal(row, got) {
 describe("合并形状表：守卫、预览证据、发布链、合并前预演逐列一致", { concurrency: 16 }, () => {
   for (const [index, row] of shapeRows.entries()) {
     test(row.name, async () => {
-      const { stdout } = await run(process.execPath, [rowScript, String(index)], { encoding: "utf8", maxBuffer: 8 * 1024 ** 2 });
+      const { stdout } = await run(process.execPath, [rowScript, String(index)], { encoding: "utf8", maxBuffer: 8 * 1024 ** 2, windowsHide: true });
       const result = JSON.parse(stdout.trim().split("\n").at(-1));
       assert.equal(result.name, row.name);
       for (const column of ["guard", "candidates", "preview", "release", "rehearsal"]) {

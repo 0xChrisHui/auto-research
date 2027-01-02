@@ -42,7 +42,7 @@ export function formatLine({ result, paths = [] }) {
 
 function git(args, failure) {
   try {
-    return execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"] });
+    return execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   } catch {
     throw new Error(failure);
   }

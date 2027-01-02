@@ -10,6 +10,7 @@ const numeric = (value) => /^\d+$/.test(String(value));
 function api(path) {
   return JSON.parse(execFileSync("gh", ["api", "--method", "GET", "repos/" + repo + "/" + path], {
     encoding: "utf8", timeout: 15000,
+    windowsHide: true,
   }));
 }
 
@@ -180,12 +181,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       let integrationHead;
       if (evidence.ref?.replace(/^refs\/heads\//, "") === evidence.sha) {
         integrationHead = execFileSync("git", ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/integration"],
-          { encoding: "utf8", timeout: 15000 }).trim();
+          { encoding: "utf8", timeout: 15000, windowsHide: true }).trim();
       }
       const branch = deploymentBranch(evidence, integrationHead);
       let pr = null;
       if (branch === "integration") {
-        execFileSync("git", ["merge-base", "--is-ancestor", evidence.sha, "origin/integration"], { timeout: 15000 });
+        execFileSync("git", ["merge-base", "--is-ancestor", evidence.sha, "origin/integration"], { timeout: 15000, windowsHide: true });
       } else {
         const prs = api("commits/" + evidence.sha + "/pulls?per_page=100").filter((candidate) =>
           candidate.state === "open" && candidate.head.sha === evidence.sha && candidate.head.repo?.full_name === repo &&

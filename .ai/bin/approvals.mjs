@@ -2,6 +2,8 @@
 //   node .ai/bin/approvals.mjs digest [--json] [--executor cloud|local] [--ledger <台账文件>]
 //   node .ai/bin/approvals.mjs decide <digest.json> [--approve 1,3] [--reject 2] [--answer 4="<文字>"]
 //   node .ai/bin/approvals.mjs read-decision --pr <n> [--json]
+//   node .ai/bin/approvals.mjs override --child <PR 编号> [--lift]      # 叫停（或解除叫停）一个 fix/foundation-<序号> 的 PR，只在你自己的终端
+//   node .ai/bin/approvals.mjs read-veto --pr <n> [--json]             # 退出 0 没叫停；10 叫停了；其余（2 用法错误或读不出）调用方当作读不出、不合
 // 谁要你：搁置的决定（台账里 parked 的行、标题以 [需要你决定] 开头的 PR）；merge-gate.mjs 默认判定带 handoff: "maintainer" 的 PR（高保障档守卫为红的类别、
 // 改护栏、发布和只改豁免文件的 PR，改档位与授权文件的 PR，以及只因新增生产迁移数超出授权上限而被自动合并拒绝的发布 PR；草稿也收，并标明现在能不能决定）；
 // 待验收的地基草稿（只读提醒）。极简、标准档的 A、B 类和改豁免文件的 PR、总报告 PR 由合并入口审查后自动合并，不进这张单子。
@@ -11,6 +13,13 @@
 // 决定评论固定三段：第一行标记（含 ticket=<人工单版本>），"决定：…"，"事项：…""推荐：…"（你在摘要里看到的那份人工单的快照）。恢复时只用这份快照，不再读 PR 正文里现在的人工单。
 // read-decision 退出码：0 有可信的决定；1 没有；3 PR 头在决定之后变了，或 PR 正文里的人工单和你决定时看到的不是同一版（result 为 stale，staleReason 写哪一种）；
 //   4 计划或配置在决定之后变了（result 照填，恢复前要重核）；2 用法错误或读取失败。获批的事项与推荐在返回值的 approved 里，打印的文字也带着它们。
+// 叫停（搁置后自动处理，授权清单 A13；手册 3.5.4）：分支是 fix/foundation-<序号> 的 PR（提交服务自动开的子任务，也包括地基单独的迁移 PR），
+//   你在终端运行 override 就在 PR 上写一条叫停评论。merge-pr.sh 合这种 PR 前（开头一次、拿到合并锁后调用合并接口前再一次）用可信副本里的
+//   read-veto 查它：叫停了不合（退出 6 vetoed），读不出也不合（退出 5 veto-unreadable）。叫停不随换头过期，直到你 override --lift。
+//   override 先拿同一把合并锁再写评论，所以它要么赶在合并之前，要么看到"已合并"：已合并的只记下叫停（撤不回，要撤回另做一次地基修订），
+//   写完从 GitHub 读回来核对；现在 gh 登录的不是仓库管理员就不写（合并入口不认）。
+//   提交服务读到叫停：那个子任务停下后原板块回到"等你决定"，这一批不再替它自动开子任务。
+//   叫停防的是自动处理做错了事，不防恶意：有写权限的账号能删改别人的评论。所以改过的评论（叫停或解除）一律按叫停算。
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -31,6 +40,8 @@ export const LETTER_ORDER = Object.freeze(["M", "R", "B", "C", "D", "A"]);
 export const TICKET_FIELDS = Object.freeze(["类别", "待决定事项", "推荐", "证据", "最迟决定时间", "暂缓时继续项", "恢复条件", "撤销办法"]);
 export const UNWRITTEN = "（未写）";
 export const MARKER_PREFIX = "<!-- maintainer-decision v1 ";
+export const VETO_PREFIX = "<!-- maintainer-veto v1 ";
+export const CHILD_BRANCH = /^fix\/foundation-[1-9][0-9]*$/;
 const SHA40 = /^[0-9a-f]{40}$/;
 const SKIP_BRANCH = [/^module\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, /^fix\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*-[1-9][0-9]*$/, /^report\//, /^approval\//];
 const PLAN_PATHS = Object.freeze(["docs/plan.md", "docs/modules.json", "docs/tier.md", "docs/ops/authorizations.md", "e2e/acceptance/"]);
@@ -79,7 +90,7 @@ export function sortItems(items, now) {
   const rank = (item) => {
     const deadline = deadlineOf(item.ticket);
     const letter = LETTER_ORDER.indexOf(item.letter);
-    return [item.type === "acceptance" ? 1 : 0, deadline !== null && deadline < nowMs ? 0 : 1, letter < 0 ? 9 : letter, item.decidable === false ? 1 : 0, deadline ?? Infinity];
+    return [item.type === "acceptance" || item.type === "child" ? 1 : 0, deadline !== null && deadline < nowMs ? 0 : 1, letter < 0 ? 9 : letter, item.decidable === false ? 1 : 0, deadline ?? Infinity];
   };
   return [...items].sort((a, b) => {
     const ra = rank(a);
@@ -98,6 +109,12 @@ export function renderItem(item, index) {
   const head = item.head ? " @" + item.head.slice(0, 7) : "";
   const t = item.ticket;
   if (item.type === "acceptance") return `${index}. [验收] acceptance PR #${item.pr}${head} 待验收：${item.title}（走 E2，在这里不能决定）`;
+  if (item.type === "child") {
+    const state = item.veto === "vetoed" ? "你已叫停，合并入口不会合它；要解除：node .ai/bin/approvals.mjs override --child " + item.pr + " --lift"
+      : item.veto === "unreadable" ? "叫停状态读不出（合并入口这时也不合它）"
+        : "合进去之前你都可以叫停：node .ai/bin/approvals.mjs override --child " + item.pr;
+    return `${index}. [地基小改] PR #${item.pr}${head}（${clip(item.title, 60)}）AI 在处理，不用你决定｜${state}`;
+  }
   const where = item.pr ? ` PR #${item.pr}${head}` : ` 台账 ${item.id}`;
   let line = `${index}. [${item.letter}] ${item.type}${where} 待决定：${t["待决定事项"]}｜推荐：${t["推荐"]}｜影响：${t["暂缓时继续项"]}｜撤销：${t["撤销办法"]}｜最迟：${t["最迟决定时间"]}`;
   if (item.type === "merge" && item.notReady === GATE_UNAVAILABLE) return `${index}. [${item.letter}] merge PR #${item.pr}${head} 判定核验不可用：${item.reason}，稍后重跑 digest（${clip(item.title, 60)}）`;
@@ -135,7 +152,7 @@ export async function maybeNotifyDigest(ledger, services) {
   ledger.notices ??= {};
   if (Object.hasOwn(ledger.notices, key)) return;
   const listed = await services.listItems();
-  const items = (Array.isArray(listed) ? listed : listed?.items ?? []).filter((item) => item.type !== "acceptance");
+  const items = (Array.isArray(listed) ? listed : listed?.items ?? []).filter((item) => item.type !== "acceptance" && item.type !== "child");
   if (items.length === 0) {
     ledger.notices[key] = { status: "empty", at: services.now };
     services.save(ledger);
@@ -255,7 +272,9 @@ export async function listPending({ executor, ledger = null, io } = {}) {
   const byNumber = new Map(prs.map((pr) => [pr.number, pr]));
   const parkedRows = (rows ?? []).filter((row) => row.cls === "parked");
   // 决定项（有 PR）：标题以 [需要你决定] 开头的打开 PR，加台账里 parked 且有 PR 号的行。
-  const decisionPrs = new Set(prs.filter((pr) => String(pr.title ?? "").startsWith("[需要你决定]")).map((pr) => pr.number));
+  // 搁置后开了子任务、子任务还在做的板块（row.child）：AI 在处理，它的草稿 PR 先不算要你决定
+  const handled = new Set((rows ?? []).filter((row) => row.child && row.prNumber !== null).map((row) => row.prNumber));
+  const decisionPrs = new Set(prs.filter((pr) => String(pr.title ?? "").startsWith("[需要你决定]") && !handled.has(pr.number)).map((pr) => pr.number));
   for (const row of parkedRows) if (row.prNumber !== null) decisionPrs.add(row.prNumber);
   for (const number of decisionPrs) {
     const pr = byNumber.get(number);
@@ -306,20 +325,31 @@ export async function listPending({ executor, ledger = null, io } = {}) {
   for (const pr of prs.filter((entry) => entry.headRefName === "stage-0" && entry.isDraft === true && String(entry.title ?? "").startsWith("[待验收]"))) {
     items.push(baseItem({ id: `pr-${pr.number}-acceptance`, type: "acceptance", pr: pr.number, head: pr.headRefOid, base: pr.baseRefName, draft: true, title: clip(pr.title, 120), decidable: false, notReady: "acceptance" }));
   }
+  // AI 在处理的地基小改（分支 fix/foundation-<序号>：搁置后自动开的子任务，或地基单独的迁移 PR）：只读，列出叫停命令和现在叫停了没有。
+  // 已经作为决定项、合并项列出来的（要你决定、要你合并）不再列一遍
+  const listedPrs = new Set(items.map((item) => item.pr).filter((value) => value !== null));
+  for (const pr of prs.filter((entry) => entry.isCrossRepository !== true && CHILD_BRANCH.test(entry.headRefName ?? "") && !listedPrs.has(entry.number))) {
+    let veto;
+    try {
+      veto = readVeto({ pr: pr.number, io }).state;
+    } catch {
+      veto = "unreadable";
+    }
+    items.push(baseItem({ id: `pr-${pr.number}-child`, type: "child", pr: pr.number, head: pr.headRefOid, base: pr.baseRefName, draft: pr.isDraft === true, title: clip(pr.title, 120), decidable: false, notReady: "child", letter: "A", veto }));
+  }
   return { items: sortItems(items, now), sources: { ledger: rows === null ? null : batch, github: true }, partial, mainSha };
 }
 
 // ───────── 可信副本与默认 io ─────────
 
 function runCapture(file, args, options) {
-  const result = spawnSync(file, args, { encoding: "utf8", timeout: 120000, maxBuffer: 64 * 1024 * 1024, ...options });
+  const result = spawnSync(file, args, { encoding: "utf8", timeout: 120000, maxBuffer: 64 * 1024 * 1024, ...options, windowsHide: true });
   return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: result.stderr ?? "", timedOut: result.error?.code === "ETIMEDOUT" };
 }
 
-// 主副本：git rev-parse --show-toplevel 以 /local/run 结尾时去掉这一段（本地执行副本在主副本的 local/run/）；否则取 git worktree list --porcelain 第一条。
+// 主副本：git worktree list --porcelain 第一条（在池位里运行时也指向主副本）；读不出就用 git rev-parse --show-toplevel。
 export function mainCopyOf(io) {
   const top = String(io.git(["rev-parse", "--show-toplevel"])).trim().replace(/\\/g, "/");
-  if (top.endsWith("/local/run")) return top.slice(0, -"/local/run".length);
   const first = /^worktree (.+)$/m.exec(String(io.git(["worktree", "list", "--porcelain"])));
   return (first ? first[1].trim() : top).replace(/\\/g, "/");
 }
@@ -334,9 +364,9 @@ export function exportTrusted(root) {
   const dir = mkdtempSync(join(common, "trusted-"));
   const cleanup = () => rmSync(dir, { recursive: true, force: true });
   try {
-    const archive = spawnSync("git", ["archive", "--format=tar", mainSha, ".ai/bin", ".github/scripts"], { cwd: root, maxBuffer: 256 * 1024 * 1024, timeout: 120000 });
+    const archive = spawnSync("git", ["archive", "--format=tar", mainSha, ".ai/bin", ".github/scripts"], { cwd: root, maxBuffer: 256 * 1024 * 1024, timeout: 120000, windowsHide: true });
     if (archive.status !== 0) throw new Error("trusted-archive");
-    const extract = spawnSync("tar", ["-x", "-C", dir.replace(/\\/g, "/")], { input: archive.stdout, maxBuffer: 1024 * 1024, timeout: 120000 });
+    const extract = spawnSync("tar", ["-x", "-C", dir.replace(/\\/g, "/")], { input: archive.stdout, maxBuffer: 1024 * 1024, timeout: 120000, windowsHide: true });
     if (extract.status !== 0) throw new Error("trusted-extract");
     if (run(process.execPath, [join(dir, ".github", "scripts", "merge-gate.mjs"), "--self-check"]).status !== 0) throw new Error("trusted-self-check");
   } catch (error) {
@@ -368,6 +398,8 @@ export function openApprovalsIo(repo, extra = {}) {
     mergeTimeoutMs: Math.max(1, Math.round(GATE_MERGE_ENTRY_TIMEOUT_MS / (extra.timeScale ?? 1))),
     runGate: (args) => runCapture(process.execPath, [join(io.trusted().dir, ".github", "scripts", "merge-gate.mjs"), ...args], { cwd: root, timeout: io.gateTimeoutMs }),
     mergePrExists: () => existsSync(join(root, ".ai", "bin", "merge-pr.sh")),
+    // 合并锁（override 用）：和本文件同一份副本里的 claim.mjs，在仓库根目录运行（它用这里的 gh 登录读写 ops-board）。
+    claim: (args) => runCapture(process.execPath, [fileURLToPath(new URL("./claim.mjs", import.meta.url)), ...args], { cwd: root }),
     // merge-pr.sh --as-maintainer 要求标准输入、输出都是终端（防 AI 冒充维护者，不能放松），所以这里把终端原样交给它（stdio: inherit），不接管道；
     // 读不到它的标准输出，结果行靠 MERGE_PR_RESULT_FILE 另存一份取回。超时只表示"结果未确认"，不当作合并成功。
     runMergePr(args) {
@@ -376,6 +408,7 @@ export function openApprovalsIo(repo, extra = {}) {
       try {
         const result = spawnSync("bash", [join(root, ".ai", "bin", "merge-pr.sh"), ...args], {
           cwd: root, stdio: "inherit", env: { ...process.env, MERGE_PR_RESULT_FILE: resultFile }, timeout: io.mergeTimeoutMs,
+          windowsHide: true,
         });
         let stdout = "";
         try {
@@ -589,6 +622,9 @@ async function runDecide(argv, io) {
       if (item.type === "acceptance") {
         out.result = "not-ready";
         out.reason = "待验收只读，走 E2";
+      } else if (item.type === "child") {
+        out.result = "not-ready";
+        out.reason = "AI 在处理的地基小改不在这里决定；要叫停：node .ai/bin/approvals.mjs override --child " + item.pr;
       } else if (item.pr === null) {
         out.result = "recorded";
         out.reason = "没有 PR，决定只记在 decided 文件里，在服务器上按恢复命令处理";
@@ -640,27 +676,218 @@ async function runDecide(argv, io) {
 
 // ───────── read-decision ─────────
 
-function parseMarker(body) {
+function parseMarker(body, prefix = MARKER_PREFIX) {
   const first = String(body ?? "").split("\n")[0].trim();
-  if (!first.startsWith(MARKER_PREFIX) || !first.endsWith(" -->")) return null;
+  if (!first.startsWith(prefix) || !first.endsWith(" -->")) return null;
   const fields = {};
-  for (const token of first.slice(MARKER_PREFIX.length, -4).trim().split(/\s+/)) {
+  for (const token of first.slice(prefix.length, -4).trim().split(/\s+/)) {
     const at = token.indexOf("=");
     if (at > 0) fields[token.slice(0, at)] = token.slice(at + 1);
   }
   return fields;
 }
 
+// PR 上的全部评论（按时间先后）；任何一页读不出都抛错。
+function listComments(io, repo, pr) {
+  const comments = [];
+  for (let page = 1; page <= 20; page++) {
+    const list = ghJson(io, ["api", `repos/${repo}/issues/${pr}/comments?per_page=100&page=${page}`]);
+    if (!Array.isArray(list)) throw new Error("PR #" + pr + " 的评论读不出");
+    comments.push(...list);
+    if (list.length < 100) break;
+  }
+  return comments;
+}
+
+// ───────── 叫停（read-veto、override）─────────
+
+// 谁是管理员：不是协作者（404）算不是；别的读取失败抛错（叫停读取失败即拒）。
+function adminChecker(io, repo) {
+  const cache = new Map();
+  return (login) => {
+    if (!cache.has(login)) {
+      const result = io.gh(["api", `repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`]);
+      if (!result || result.status !== 0) {
+        if (!/HTTP 404/.test(String(result?.stderr ?? ""))) throw new Error("读不到 " + clip(login, 40) + " 的权限");
+        cache.set(login, false);
+      } else {
+        let permission;
+        try {
+          permission = JSON.parse(result.stdout).permission;
+        } catch {
+          throw new Error("读不出 " + clip(login, 40) + " 的权限");
+        }
+        cache.set(login, permission === "admin");
+      }
+    }
+    return cache.get(login);
+  };
+}
+
+// 这个 PR 现在有没有被你叫停：管理员写的叫停、解除评论里最新的一条算数。返回 { vetoed, state: none|vetoed|lifted, at, by }；读不出抛错。
+// 开发账号有写权限就能改别人的评论：改过的叫停照样算叫停；改过的解除也按叫停算（它可能原来是一条叫停）。
+export function readVeto({ pr, io }) {
+  const repo = repoName(io);
+  const isAdmin = adminChecker(io, repo);
+  let state = "none";
+  let at = null;
+  let by = null;
+  for (const comment of listComments(io, repo, pr)) {
+    const marker = parseMarker(comment?.body, VETO_PREFIX);
+    if (!marker || marker.repo !== repo || marker.pr !== String(pr) || !["veto", "lift"].includes(marker.action)) continue;
+    const login = comment?.user?.login;
+    if (typeof login !== "string" || !isAdmin(login)) continue;
+    const edited = comment.updated_at !== comment.created_at;
+    state = marker.action === "lift" && !edited ? "lifted" : "vetoed";
+    at = comment.created_at ?? null;
+    by = login;
+  }
+  return { vetoed: state === "vetoed", state, at, by };
+}
+
+const shortSha = (sha) => String(sha ?? "").slice(0, 7);
+const pause = (io, ms) => (io.sleep ? io.sleep(ms) : new Promise((resolveWait) => setTimeout(resolveWait, ms)));
+export const confirmCode = (parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 6);
+
+function viewChild(io, number) {
+  const result = io.gh(["pr", "view", String(number), "--json", "number,state,title,headRefName,headRefOid,baseRefName,isDraft,isCrossRepository"]);
+  if (!result || result.status !== 0) throw new Error("读不到 PR #" + number);
+  return JSON.parse(result.stdout);
+}
+
+const vetoBody = (repo, pr, action, head) => `${VETO_PREFIX}repo=${repo} pr=${pr} action=${action} sha=${head} -->\n` +
+  (action === "veto" ? "决定：叫停，不合并（approvals.mjs override）\n" : "决定：解除叫停（approvals.mjs override --lift）\n");
+
+// 取合并锁（claim.mjs，与 merge-pr.sh 同一把）：被占着（退出 3）、看板一时读写冲突或连不上（busy、unreachable）就每 15 秒再试，最多 4 分钟。
+// 别的失败（权限、规则集、看板格式）不再试，返回 { token: null, error }；一直被占返回 { busy: true }。
+async function takeMergeLock(io, base, pr, head) {
+  for (let round = 0; round < 16; round++) {
+    const result = io.claim(["lock-merge", "--base", base, "--pr", String(pr), "--holder", "session:override", "--head", head]);
+    if (result.status === 0 && /^\S+$/.test(result.stdout.trim())) return { token: result.stdout.trim() };
+    const kind = String(result.stderr ?? "").split("\n")[0].trim();
+    if (result.status !== 3 && !(result.status === 1 && /^(busy|unreachable)\b/.test(kind))) return { token: null, error: clip(kind || "exit " + result.status, 80) };
+    if (round === 0) io.print(result.status === 3 ? "有合并正在进行（合并锁被占着），等它做完……" : "合并锁一时拿不到（" + clip(kind, 40) + "），再试……");
+    await pause(io, 15000);
+  }
+  return { busy: true };
+}
+
+// 写完叫停或解除，从 GitHub 读回来核对：合并入口只认管理员写的、读得到的那一条。
+function confirmed(io, number, want) {
+  try {
+    return readVeto({ pr: number, io }).state === want;
+  } catch {
+    return false;
+  }
+}
+
+async function runOverride(argv, io) {
+  const at = argv.indexOf("--child");
+  const number = /^[1-9][0-9]{0,8}$/.test(argv[at + 1] ?? "") ? Number(argv[at + 1]) : null;
+  const lift = argv.includes("--lift");
+  const strays = argv.filter((arg, i) => arg !== "--child" && arg !== "--lift" && argv[i - 1] !== "--child");
+  if (at < 0 || number === null || strays.length > 0) {
+    io.err("approvals: 用法：override --child <PR 编号> [--lift]");
+    return 2;
+  }
+  if (!io.isTTY()) {
+    io.err("approvals: 请在你自己的终端运行（标准输入、输出都要是终端）。");
+    return 2;
+  }
+  const repo = repoName(io);
+  let pr = viewChild(io, number);
+  if (pr.isCrossRepository === true || !CHILD_BRANCH.test(pr.headRefName ?? "")) {
+    io.err(`approvals: PR #${number} 不是地基小改的 PR（分支 ${clip(pr.headRefName, 60)} 不是 fix/foundation-<序号>），这里叫停不了。`);
+    return 2;
+  }
+  // 合并入口只认仓库管理员写的叫停：先看现在 gh 登录的是不是管理员，免得写了不算数
+  let veto;
+  try {
+    const me = ghJson(io, ["api", "user"])?.login;
+    if (typeof me !== "string" || !adminChecker(io, repo)(me)) {
+      io.err(`approvals: 你现在的 gh 登录（${clip(me, 40)}）不是这个仓库的管理员，合并入口不认它写的叫停：用你自己的账号登录 gh（gh auth login）再运行。`);
+      return 2;
+    }
+    veto = readVeto({ pr: number, io });
+  } catch (error) {
+    io.err("approvals: 读不出这个 PR 现在有没有叫停（" + clip(error.message, 80) + "）：稍后重跑。");
+    return 2;
+  }
+  const base = pr.baseRefName;
+  const title = clip(pr.title, 80);
+  const merged = pr.state === "MERGED";
+  const mergedText = `它已经合进 ${base}，这条命令撤不回。要撤回这次改动，当作一次新的地基修订来做：开一个 AI 会话，告诉它要撤回 PR #${number} 的改动（不要在 GitHub 上点 Revert：那样开出来的分支名合并入口认不出）。已经用上这次改动、正在接着做的板块照常做。`;
+  if (lift && !veto.vetoed) {
+    io.print(`PR #${number} 没有叫停，不用解除。`);
+    return 0;
+  }
+  if (!lift && veto.vetoed) {
+    io.print(`PR #${number} 已经叫停过（${veto.at}）。` + (merged ? mergedText : `合并入口不会合它。要解除：node .ai/bin/approvals.mjs override --child ${number} --lift`));
+    return 0;
+  }
+  const action = lift ? "lift" : merged ? "record" : "veto";
+  io.print(action === "lift" ? `解除对 PR #${number}（${title}）的叫停：合并入口又可以合它。`
+    : action === "veto" ? `叫停 PR #${number}（${title}，头 ${shortSha(pr.headRefOid)}）：合并入口不再合它。它是子任务的话，停下后原板块回到"等你决定"，这一批不再替那个板块自动开子任务。`
+      : `PR #${number}（${title}）已经合进 ${base}：只记下叫停，这一批不再替那个板块自动开子任务。`);
+  const code = confirmCode([repo, number, pr.headRefOid, action]);
+  if ((await io.ask(`请输入确认码（${code}）：`)) !== code) {
+    io.err("approvals: 确认码不符，没有做任何事。");
+    return 2;
+  }
+  if (action === "lift") {
+    postComment(io, number, vetoBody(repo, number, "lift", pr.headRefOid));
+    if (!confirmed(io, number, "lifted")) {
+      io.err(`approvals: 解除评论写上了，但读回来还是叫停（读不到，或有更新的叫停）：到 PR #${number} 页面看一眼再重跑。`);
+      return 1;
+    }
+    io.print(`已解除。合并入口下次合它时不再拦；它的子任务已经停下的话，原板块在"等你决定"，按那条通知里的办法处理。`);
+    return 0;
+  }
+  if (action === "record") {
+    postComment(io, number, vetoBody(repo, number, "veto", pr.headRefOid));
+    if (!confirmed(io, number, "vetoed")) {
+      io.err(`approvals: 叫停评论写上了，但读不回来：稍后重跑同一条命令核对。`);
+      return 1;
+    }
+    io.print("已记下叫停。" + mergedText);
+    return 0;
+  }
+  const lock = await takeMergeLock(io, base, number, pr.headRefOid);
+  if (lock.busy) {
+    io.err("approvals: 合并锁一直拿不到（等了 4 分钟）：过几分钟重跑同一条命令。什么也没做。");
+    return 3;
+  }
+  try {
+    // 拿到锁以后重读：确认前那一刻合进去了的，不写叫停，让你重跑（重跑会按"已合并"处理）
+    pr = viewChild(io, number);
+    if (pr.state === "MERGED") {
+      io.err(`approvals: PR #${number} 在你确认的时候已经合进去了：重跑同一条命令，按"已合并"处理。`);
+      return 3;
+    }
+    postComment(io, number, vetoBody(repo, number, "veto", pr.headRefOid));
+    // 转回草稿只为在网页上看得出；叫停以评论为准（合并入口会把草稿转就绪）
+    if (pr.state === "OPEN" && pr.isDraft !== true) io.gh(["pr", "ready", String(number), "--undo"]);
+  } finally {
+    if (lock.token) io.claim(["unlock-merge", "--base", base, "--token", lock.token]);
+  }
+  if (!confirmed(io, number, "vetoed")) {
+    io.err(`approvals: 叫停评论写上了，但读不回来，合并入口可能看不到它：稍后重跑同一条命令核对。`);
+    return 1;
+  }
+  if (!lock.token) {
+    // 没拿到锁：这一刻要是正好有合并拿着锁、已经查过叫停，它可能照样合进去。重跑一次就知道（已合并的会提示你）。
+    io.err(`approvals: 叫停已写上，但没拿到合并锁（${lock.error}），确认不了它没赶在叫停之前合进去：过两分钟重跑同一条命令核对。`);
+    return 4;
+  }
+  io.print(`已叫停 PR #${number}。它是子任务的话会在走到合并那一步时停下，原板块回到"等你决定"，提交服务会发通知。要解除：node .ai/bin/approvals.mjs override --child ${number} --lift`);
+  return 0;
+}
+
 // 取 PR 评论里最新一条可信的决定：作者对本仓库有管理员权限，标记里的 repo、pr 与当前仓库、PR 相同。返回 { code, value }。
 export function readDecision({ pr, io }) {
   const none = { result: "none", decision: null, item: null, kind: null, decidedAt: null, sha: null, plan: null, planChanged: false };
   const repo = repoName(io);
-  const comments = [];
-  for (let page = 1; page <= 20; page++) {
-    const list = ghJson(io, ["api", `repos/${repo}/issues/${pr}/comments?per_page=100&page=${page}`]);
-    comments.push(...list);
-    if (list.length < 100) break;
-  }
+  const comments = listComments(io, repo, pr);
   const permissions = new Map();
   const isAdmin = (login) => {
     if (!permissions.has(login)) {
@@ -729,6 +956,19 @@ export async function main(argv = process.argv.slice(2), io = openApprovalsIo())
       return await runDigest(options, io);
     }
     if (command === "decide") return await runDecide(rest, io);
+    if (command === "override") return await runOverride(rest, io);
+    if (command === "read-veto") {
+      const at = rest.indexOf("--pr");
+      const number = /^[1-9][0-9]{0,8}$/.test(rest[at + 1] ?? "") ? Number(rest[at + 1]) : null;
+      const strays = rest.filter((arg, i) => arg !== "--json" && arg !== "--pr" && rest[i - 1] !== "--pr");
+      if (at < 0 || number === null || strays.length > 0) {
+        io.err("approvals: 用法：read-veto --pr <n> [--json]");
+        return 2;
+      }
+      const value = readVeto({ pr: number, io });
+      io.print(rest.includes("--json") ? JSON.stringify(value) : value.vetoed ? `PR #${number} 叫停了（${value.at}）` : `PR #${number} 没有叫停`);
+      return value.vetoed ? 10 : 0;
+    }
     if (command === "read-decision") {
       const at = rest.indexOf("--pr");
       const number = /^[1-9][0-9]{0,8}$/.test(rest[at + 1] ?? "") ? Number(rest[at + 1]) : null;
@@ -748,7 +988,7 @@ export async function main(argv = process.argv.slice(2), io = openApprovalsIo())
       }
       return code;
     }
-    io.err("approvals: 用法：approvals.mjs digest|decide|read-decision（见文件头）");
+    io.err("approvals: 用法：approvals.mjs digest|decide|read-decision|override|read-veto（见文件头）");
     return 2;
   } catch (error) {
     io.err("approvals: " + clip(error?.message ?? error, 200));

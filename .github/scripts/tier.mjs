@@ -17,12 +17,13 @@ export const GATE_MERGE_ENTRY_TIMEOUT_MS = 2 * GATE_END_TO_END_TIMEOUT_MS + GATE
 export function gitShowRaw(spec, cwd) {
   return execFileSync("git", [...(cwd ? ["-C", cwd] : []), "show", spec], {
     encoding: "utf8", maxBuffer: 16 * 1024 ** 2, timeout: 30000, stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
   });
 }
 
 // 默认的 Git 入口（调用时才起子进程）；io.git 的输出去掉首尾空白，与 trusted-release.mjs 的 defaultIo 一致；io.show 是不去空白的原始 blob（readTier、readProdMigrationCap 读它）。
 export const defaultTierIo = {
-  git: (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 ** 2, timeout: 30000, stdio: ["ignore", "pipe", "pipe"] }).trim(),
+  git: (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 ** 2, timeout: 30000, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim(),
   show: (spec) => gitShowRaw(spec),
 };
 

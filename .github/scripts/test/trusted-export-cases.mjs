@@ -31,7 +31,7 @@ function world(name, { inGit = false } = {}) {
   dirs.push(repo.dir);
   if (!inGit) dirs.push(base);
   const sha = repo.commit(FILES, "v1", "main");
-  const git = (args) => execFileSync("git", ["-C", repo.dir, ...args], { encoding: "utf8", maxBuffer: 16 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"] });
+  const git = (args) => execFileSync("git", ["-C", repo.dir, ...args], { encoding: "utf8", maxBuffer: 16 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   const calls = [];
   const spy = (args) => {
     calls.push(args);
@@ -171,7 +171,7 @@ const isPlainDirectory = (path) => {
   const info = lstatSync(path);
   return info.isDirectory() && !info.isSymbolicLink();
 };
-const verifyByCli = (w, sha = w.sha) => spawnSync(process.execPath, [SCRIPT, "--verify", sha], { cwd: w.repo.dir, encoding: "utf8" }).status;
+const verifyByCli = (w, sha = w.sha) => spawnSync(process.execPath, [SCRIPT, "--verify", sha], { cwd: w.repo.dir, encoding: "utf8", windowsHide: true }).status;
 
 describe("链接与目录联接一律不通过（lstat；内容完全一致也不行）", () => {
   test("TE-L1 子目录 .ai/bin 换成指向「内容逐字相同的外部拷贝」的联接：核对不通过；重新导出把联接换成真目录，外部拷贝一个字节不动", () => {
@@ -320,9 +320,9 @@ describe("多个进程共用同一个导出目录", () => {
 });
 
 describe("--verify：只读核对 <公共目录>/review-trusted/<提交号>", () => {
-  const verify = (w, ...args) => spawnSync(process.execPath, [SCRIPT, "--verify", ...args], { cwd: w.repo.dir, encoding: "utf8" });
+  const verify = (w, ...args) => spawnSync(process.execPath, [SCRIPT, "--verify", ...args], { cwd: w.repo.dir, encoding: "utf8", windowsHide: true });
   const exportViaCli = (w) => {
-    const done = spawnSync(process.execPath, [SCRIPT, w.sha], { cwd: w.repo.dir, encoding: "utf8" });
+    const done = spawnSync(process.execPath, [SCRIPT, w.sha], { cwd: w.repo.dir, encoding: "utf8", windowsHide: true });
     assert.equal(done.status, 0, done.stderr);
     return done.stdout.trim();
   };
@@ -365,13 +365,13 @@ describe("--verify：只读核对 <公共目录>/review-trusted/<提交号>", ()
 describe("命令行", () => {
   test("在仓库里运行：打印 <公共目录>/review-trusted/<提交号>；坏参数退出 1；导出出错退出 1 且不抛堆栈", () => {
     const w = world("te-cli");
-    const ok = spawnSync(process.execPath, [SCRIPT, w.sha], { cwd: w.repo.dir, encoding: "utf8" });
+    const ok = spawnSync(process.execPath, [SCRIPT, w.sha], { cwd: w.repo.dir, encoding: "utf8", windowsHide: true });
     assert.equal(ok.status, 0, ok.stderr);
     const printed = ok.stdout.trim();
     assert.equal(printed.replaceAll("\\", "/"), join(w.repo.dir, ".git", "review-trusted", w.sha).replaceAll("\\", "/"));
     assert.equal(readFileSync(join(printed, ".github", "scripts", "tier.mjs"), "utf8"), "// tier\n");
     for (const args of [[], ["origin/main"], [w.sha, "extra"], ["f".repeat(40)]]) {
-      const bad = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: w.repo.dir, encoding: "utf8" });
+      const bad = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: w.repo.dir, encoding: "utf8", windowsHide: true });
       assert.equal(bad.status, 1, args.join(" "));
       assert.equal(bad.stdout, "");
     }

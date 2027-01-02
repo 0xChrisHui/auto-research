@@ -18,7 +18,7 @@
 - 合并只用 `bash .ai/bin/merge-pr.sh <PR 编号>`，不用 `gh pr merge`，不直接调合并接口。
 - 不 rebase，不强推，不用 `--no-verify`。
 
-**审查**：`verify`、`e2e`、`Vercel` 结束后（这类 PR 守卫为红是预期的）运行 `node .ai/bin/review-run.mjs review <PR 编号> --author <你的家族> --wait-minutes 8`；必须另一家族审查，清单轻重由脚本按改动算（类型同步、追加式迁移用普通清单，其余用更严清单）。退出码同返修会话：0 去合并；5 原样再运行；10 先 `repro`、再按需 `arbitrate`；11、12、20、21 停下告诉使用者。
+**审查**：`verify`、`e2e`、`Vercel` 结束后（这类 PR 守卫为红是预期的）运行 `node .ai/bin/review-run.mjs review <PR 编号> --author <你的家族> --wait-minutes 8`；必须另一家族审查，清单轻重由脚本按改动算（类型同步、追加式迁移用普通清单，其余用更严清单）。退出码同返修会话：0 去合并；5 原样再运行；10 先 `repro`（0 就照 `latest.md` 修全部必修项），它返回 10 再 `arbitrate`（4 或 0 就只修 `latest.md` 末尾“这一轮要修的”，10 回到审查，11 停下）；11、12、20、21 停下告诉使用者。
 
 **合并**：`bash .ai/bin/merge-pr.sh <PR 编号>`。0 已合并；5 等一会儿再运行（包括它在生成批准记录、等审查；极简档合并之后还要追加批准记录，输出 `approval-record-pending` 时 PR 已经合了，原样再运行同一条等记录落地，不要重开 PR）；6 要使用者合并（高保障档），停下告诉他；1 按输出的原因修或停下（`reason` 为 `approval-record-conflict` 时关闭这个 PR、从当前头另开新 PR，不要重复运行批准记录）。
 

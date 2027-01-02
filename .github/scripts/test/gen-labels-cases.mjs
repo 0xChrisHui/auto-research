@@ -48,7 +48,7 @@ function fixture(name, files = {}) {
   }
   return dir;
 }
-const cli = (dir, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: "utf8" });
+const cli = (dir, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: "utf8", windowsHide: true });
 const read = (dir, rel) => readFileSync(join(dir, rel), "utf8");
 const messages = (parsed) => parsed.errors.map((e) => `${e.line}:${e.message}`).join("\n");
 

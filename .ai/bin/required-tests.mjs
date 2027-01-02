@@ -795,7 +795,7 @@ const USAGE = [
 ].join("\n");
 
 function git(args) {
-  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"] });
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 }
 const gitTry = (args) => {
   try {

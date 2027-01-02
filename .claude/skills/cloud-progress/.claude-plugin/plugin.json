@@ -1,0 +1,6 @@
+{
+  "name": "cloud-progress",
+  "version": "0.2.0",
+  "description": "开发进度侧边栏：每隔几分钟读一次项目的 progress.mjs（本地版在本机跑，云端版经 SSH），进入 E、F 阶段时自动打开，画在对话右边，有变化时提醒",
+  "types": "./types/index.d.ts"
+}

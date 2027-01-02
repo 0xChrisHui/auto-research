@@ -163,7 +163,7 @@ describe("路径和命令行", () => {
   });
 
   test("FP-16 命令行：参数不对退出 2；文件不存在退出 3", () => {
-    const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+    const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", windowsHide: true });
     assert.equal(run().status, 2);
     assert.equal(run("check").status, 2);
     assert.equal(run("remove", envFile).status, 2);

@@ -7,6 +7,7 @@ import { describe, test } from "node:test";
 import { CAPACITY_CONTEXT, REAP_CONTEXT, SCHEMA_CONTEXT } from "../preview-slots-entry.mjs";
 import { DEFAULT_CONFIG, EXHAUSTED_MESSAGE } from "../preview-slots.mjs";
 import { slotLockKey } from "../preview-slots-db.mjs";
+import { templateOnly } from "./helpers/template-only.mjs";
 
 const manual = readFileSync(new URL("../../../docs/workflow-manual.md", import.meta.url), "utf8");
 const reapWorkflow = readFileSync(new URL("../../workflows/preview-slots-reap.yml", import.meta.url), "utf8");
@@ -103,12 +104,12 @@ for (const [name, text] of Object.entries(views)) {
       for (const part of ["连推 3 次", "不超过 2", "`preview slots reap`", "`preview-slots-reap` 状态", "`event=workflow_dispatch`"]) assert.ok(lines[rows[0]].includes(part), part);
       assert.equal(lines[rows[0]].split("|").length - 2, 3, "三列");
     });
-    test("3.6 容量表：preview-slots 一行八列，写槽位数初值（云端 10、本地 6）、单位消耗、告警阈值只有 75%、超限后行为带容量事件", () => {
+    test("3.6 容量表：preview-slots 一行八列，写槽位数初值（10，本地极简档 6）、单位消耗、告警阈值只有 75%、超限后行为带容量事件", () => {
       const line = text.split("\n").find((entry) => entry.startsWith("| `preview-slots` 预览 schema 槽位 |"));
       assert.ok(line);
       const cells = line.split("|").slice(1, -1).map((cell) => cell.trim());
       assert.equal(cells.length, 8);
-      assert.ok(cells[1].includes("初值云端 10 个、本地 6 个") && cells[1].includes("不适用"));
+      assert.ok(cells[1].includes("初值 10 个（本地极简档 6 个）") && cells[1].includes("不适用"));
       assert.ok(cells[2].includes("同一 PR 至多 2 个") && cells[2].includes("另留 2 个给维护"));
       assert.equal(cells[4], "已用 75%");
       assert.ok(cells[5].includes("No free preview schema slot") && cells[5].includes("`preview-slots-capacity`"));
@@ -119,7 +120,9 @@ for (const [name, text] of Object.entries(views)) {
 
 describe("清单样例：database 一项的说明", () => {
   for (const file of ["../../../docs/intake-checklist.sample.json", "../../../.ai/variants/local/docs/intake-checklist.sample.json"]) {
-    test(file.replace(/^(\.\.\/)+/, "") + "：写明开启槽位后共享测试库的两个凭据只配给 integration 分支，PR 预览用 PREVIEW_SLOT_DATABASE_URL", () => {
+    // .ai/variants/ 下的整文件变体定型时删掉（用完放进原件包），只在模板仓库里查
+    const skip = file.includes("/.ai/variants/") ? templateOnly : false;
+    test(file.replace(/^(\.\.\/)+/, "") + "：写明开启槽位后共享测试库的两个凭据只配给 integration 分支，PR 预览用 PREVIEW_SLOT_DATABASE_URL", { skip }, () => {
       const item = JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8")).items.find(({ id }) => id === "database");
       assert.ok(item, "有 database 一项");
       for (const part of ["开启预览 schema 槽位后", "只配给 integration 分支", "PR 预览不设", "PREVIEW_SLOT_DATABASE_URL"]) assert.ok(item.notes.includes(part), part);
@@ -127,7 +130,7 @@ describe("清单样例：database 一项的说明", () => {
   }
 });
 
-describe("两个视图之间", () => {
+describe("两个视图之间", { skip: templateOnly }, () => {
   test("槽位的说明都在共用行里（两个视图逐字相同），只有 3.5.5 的冒烟项在各自的块里重复一份", () => {
     const strip = (text) => text.split("\n").filter((line) => !line.startsWith("| 预览槽位（开启")).join("\n");
     const pick = (text) => between(text, "### B.4 验收测试（Playwright）", "### B.5 CI 工作流").split("\n").filter((line) => line.includes("预览 schema 槽位") || /^ {2}[123]\. \*\*/.test(line)).join("\n");

@@ -663,7 +663,8 @@ export function mdLite(lines, ctx = {}, from = 0, to = lines.length) {
 // “没有推荐”=Tag(warning)；表格=Table；引用=Typography blockquote；代码=Typography code。
 // 对比度：白字在 #1677FF 上只有 4.1:1，所以小字按钮底色改用 blue-7 #0958D9（6.2:1），悬停 #1668DC（5.2:1），按下 #003EB3；
 // 蓝色小字链接/推荐文字也用 #0958D9；黄/绿状态的文字用深色（#874D00）或常规正文色，不用 #FAAD14/#52C41A 写字。
-const CSS = `
+// 批注页（annotate-html.mjs）也用这一份样式，再加它自己的几条。
+export const CSS = `
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0}

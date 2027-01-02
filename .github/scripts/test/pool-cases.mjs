@@ -229,6 +229,23 @@ describe("pool.sh claim / check / status", { skip: skipReason() }, () => {
     assert.ok(!existsSync(lockDir(w)));
   });
 
+  test("本地版（.ai/executor 是 local）：地基在池位里做，stage-0 可以领；云端版和没有这个文件时照旧保护", () => {
+    const executor = path.join(w.home, ".ai", "executor");
+    mkdirSync(path.dirname(executor), { recursive: true });
+    writeFileSync(executor, "local\n", "utf8");
+    try {
+      const got = pool(w, ["claim", "5", "stage-0", "--base", "origin/main", "--no-prepare"]);
+      assert.equal(got.code, 0, text(got));
+      assert.equal(git(slotDir(w, 5), "symbolic-ref", "--short", "HEAD").trim(), "stage-0");
+      assert.equal(pool(w, ["release", "5", "--abandon"]).code, 0);
+      writeFileSync(executor, "cloud\n", "utf8");
+      const refused = pool(w, ["claim", "5", "stage-0", "--base", "origin/main", "--no-prepare"]);
+      assert.equal(refused.code, 2, text(refused));
+    } finally {
+      rmFile(executor);
+    }
+  });
+
   test("缺失的起点引用立即退出，不建池位、不建分支", () => {
     const r = pool(w, ["claim", "5", "feature/d", "--base", "origin/nope"]);
     assert.equal(r.code, 1, text(r));
@@ -1676,7 +1693,7 @@ function gitIn(slotSh) {
 }
 // 假 cp：先执行 action（模拟池位里的会话在备份期间干活），再交给真 cp。返回放假 cp 的目录，放进 pathPrepend。
 function fakeCp(dir, action) {
-  const real = spawnSync(bashPath(), ["-c", "command -v cp"], { encoding: "utf8" }).stdout.trim();
+  const real = spawnSync(bashPath(), ["-c", "command -v cp"], { encoding: "utf8", windowsHide: true }).stdout.trim();
   assert.ok(real, "找不到真正的 cp");
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, "cp"), ["#!/usr/bin/env bash", action, `exec '${real}' "$@"`, ""].join("\n"), "utf8");
@@ -1685,7 +1702,7 @@ function fakeCp(dir, action) {
 }
 // 某个命令（date、git）的真实路径，给假命令脚本用。
 function realCommand(name) {
-  const real = spawnSync(bashPath(), ["-c", `command -v ${name}`], { encoding: "utf8" }).stdout.trim();
+  const real = spawnSync(bashPath(), ["-c", `command -v ${name}`], { encoding: "utf8", windowsHide: true }).stdout.trim();
   assert.ok(real, `找不到真正的 ${name}`);
   return real;
 }

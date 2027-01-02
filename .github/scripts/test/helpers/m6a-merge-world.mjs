@@ -3,7 +3,7 @@
 // 由真实的 trusted-run.sh 导出后运行。假的部分（也放在 origin/main 的 .github/scripts 与 .ai/bin 里，被导出）：
 //   merge-gate.mjs        按 FAKE_GATE_DIR 里预置的 JSON 应答（--pr、--as maintainer、--post-merge、--self-check），每次调用的参数写进 gate.log
 //   release-preview.mjs   --print-approval 按 <世界>/rp/<第几次>.json 应答，参数写进 rp.log
-//   review-record.mjs、review-run.mjs、claim.mjs、debt.mjs  桩：退出码来自世界目录里的文件，参数写进各自的日志
+//   review-record.mjs、review-run.mjs、claim.mjs、debt.mjs、approvals.mjs  桩：退出码来自世界目录里的文件，参数写进各自的日志
 //   gh                    PATH 里的假 gh（m6a-merge-gh.mjs），合并在裸仓库上真做
 // 世界 = 一个目录：origin.git、task（任务工作树，当前分支 module/shop 或你指定的）、home（主副本，在 main 上，用时才克隆）、state（假 gh 的状态与各种日志）、bin、home-dir。
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -17,14 +17,14 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 export const posix = (path) => path.replaceAll("\\", "/");
 
 export function bashReason() {
-  const probe = spawnSync("bash", ["-c", 'for c in git node jq timeout tar; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8" });
+  const probe = spawnSync("bash", ["-c", 'for c in git node jq timeout tar; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8", windowsHide: true });
   if (probe.error) return "找不到 bash（" + probe.error.code + "），merge-pr.sh 的用例没有运行";
   if (probe.status !== 0 || probe.stdout.trim() !== "ok") return "bash 缺少需要的命令（" + (probe.stdout || probe.stderr).trim() + "），merge-pr.sh 的用例没有运行";
   return false;
 }
 
 const IDENT = ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"];
-export const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...IDENT, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+export const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...IDENT, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
 
 // ───────── 假脚本的正文 ─────────
 
@@ -50,7 +50,7 @@ if (!found && mode === "postmerge") {
   const state = JSON.parse(readFileSync(process.env.MP_STATE + "/gh-state.json", "utf8"));
   const merged = state.prs[pr]?.mergeCommit;
   const expected = argv[argv.indexOf("--expect-target") + 1];
-  const first = merged ? execFileSync("git", ["-C", state.origin, "rev-list", "--parents", "-n", "1", merged], { encoding: "utf8" }).trim().split(" ")[1] : null;
+  const first = merged ? execFileSync("git", ["-C", state.origin, "rev-list", "--parents", "-n", "1", merged], { encoding: "utf8", windowsHide: true }).trim().split(" ")[1] : null;
   const ok = first === expected;
   console.log(JSON.stringify({ ok, reason: ok ? "ok" : "target-moved", firstParent: first, expectedTarget: expected }));
   process.exit(ok ? 0 : 1);
@@ -61,7 +61,7 @@ const response = JSON.parse(readFileSync(dir + "/" + found + ".json", "utf8"));
 if (response.out) {
   const state = JSON.parse(readFileSync(process.env.MP_STATE + "/gh-state.json", "utf8"));
   const data = state.prs[pr];
-  const git = (...args) => execFileSync("git", ["-C", state.origin, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const git = (...args) => execFileSync("git", ["-C", state.origin, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
   if (response.out.head === "@head") response.out.head = data ? data.headRefOid : null;
   if (response.out.target === "@target") response.out.target = data ? git("rev-parse", "--verify", "refs/heads/" + data.baseRefName) : null;
 }
@@ -115,7 +115,7 @@ if (args[0] === "check-lock") {
   if (existsSync(flag)) {
     const branch = readFileSync(flag, "utf8").trim();
     const origin = JSON.parse(readFileSync(dir + "/gh-state.json", "utf8")).origin;
-    const git = (...more) => execFileSync("git", ["-C", origin, ...more], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    const git = (...more) => execFileSync("git", ["-C", origin, ...more], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
     git("update-ref", "refs/heads/" + branch, git("commit-tree", git("rev-parse", "--verify", "refs/heads/" + branch + "^{tree}"), "-p", git("rev-parse", "--verify", "refs/heads/" + branch), "-m", "moved during check-lock"));
     if (flag !== always) unlinkSync(flag);
   }
@@ -134,11 +134,23 @@ const flag = dir + "/advance-on-debt";
 if (existsSync(flag)) {
   const branch = readFileSync(flag, "utf8").trim();
   const origin = JSON.parse(readFileSync(dir + "/gh-state.json", "utf8")).origin;
-  const git = (...more) => execFileSync("git", ["-C", origin, ...more], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const git = (...more) => execFileSync("git", ["-C", origin, ...more], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
   git("update-ref", "refs/heads/" + branch, git("commit-tree", git("rev-parse", "--verify", "refs/heads/" + branch + "^{tree}"), "-p", git("rev-parse", "--verify", "refs/heads/" + branch), "-m", "moved during the debt check"));
   unlinkSync(flag);
 }
 process.exit(existsSync(dir + "/debt-rc") ? Number(readFileSync(dir + "/debt-rc", "utf8").trim()) : 0);
+`;
+
+// approvals.mjs 桩（merge-pr.sh 只用它的 read-veto）：参数写进 approvals.log；退出码按 veto-rcs 里逗号分隔的列表逐次取（用完取最后一个），没有这个文件退出 0（没叫停）
+const FAKE_APPROVALS = `import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+const dir = process.env.MP_STATE;
+appendFileSync(dir + "/approvals.log", process.argv.slice(2).join(" ") + "\\n");
+if (!existsSync(dir + "/veto-rcs")) process.exit(0);
+const list = readFileSync(dir + "/veto-rcs", "utf8").trim().split(",").map(Number);
+const file = dir + "/veto-count";
+const n = existsSync(file) ? Number(readFileSync(file, "utf8")) : 0;
+writeFileSync(file, String(n + 1));
+process.exit(list[Math.min(n, list.length - 1)]);
 `;
 
 // 任务分支里被改坏的脚本：能运行就说明可信副本没有生效
@@ -188,6 +200,7 @@ function prototype(tier) {
   put(seed, ".ai/bin/review-run.mjs", FAKE_REVIEW_RUN);
   put(seed, ".ai/bin/claim.mjs", FAKE_CLAIM);
   put(seed, ".ai/bin/debt.mjs", FAKE_DEBT);
+  put(seed, ".ai/bin/approvals.mjs", FAKE_APPROVALS);
   put(seed, "docs/tier.md", "tier: " + tier + "\n");
   put(seed, ".github/release-approvals.json", '{"approvals": []}\n');
   put(seed, ".gitignore", "/local/\n");
@@ -214,6 +227,7 @@ function prototype(tier) {
   if (tier !== "minimal") branch("fix/shop-3", base, { "e2e/acceptance/shop.spec.ts": "t\n" });
   branch("fix/docs-1", "main", { "docs/waivers.md": "w\n" });
   branch("d1/2026-12-01-1", "main", { "docs/intake-checklist.json": "{}\n" });
+  branch("stage-0", "main", { "docs/stage0-report.md": "# stage0\n" });
   git(seed, "clone", "-q", "--bare", seed, originDir);
   const proto = { root, originDir, branches, base, tier };
   protos.set(tier, proto);
@@ -245,7 +259,7 @@ export function world(name, { tier = "standard", shimGit = false } = {}) {
   writeFileSync(join(bin, "gh"), '#!/usr/bin/env bash\nexec node "' + posix(join(here, "m6a-merge-gh-cli.mjs")) + '" "$@"\n');
   chmodSync(join(bin, "gh"), 0o755);
   if (shimGit) {
-    const real = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const real = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8", windowsHide: true }).trim();
     // 假 git：ls-integration-fails 让查 integration 分支的 ls-remote 失败；ls-remote-fails 让所有 ls-remote 失败；git-log-on 在时把每次调用的参数追加到 git.log
     writeFileSync(join(bin, "git"), '#!/usr/bin/env bash\nif [[ -f "$MP_STATE/git-log-on" ]]; then printf "%s\\n" "$*" >> "$MP_STATE/git.log"; fi\nif [[ -f "$MP_STATE/ls-integration-fails" && "$*" == "ls-remote --heads origin integration" ]]; then exit 128; fi\nif [[ -f "$MP_STATE/ls-remote-fails" && "$1" == ls-remote ]]; then exit 128; fi\nexec "' + posix(real) + '" "$@"\n');
     chmodSync(join(bin, "git"), 0o755);
@@ -259,7 +273,7 @@ export function world(name, { tier = "standard", shimGit = false } = {}) {
   const w = {
     dir, origin, task, state, tier, branches: proto.branches, base: proto.base, home: null,
     tip: (branch) => git(origin, "rev-parse", "--verify", "refs/heads/" + branch),
-    has: (branch) => spawnSync("git", ["-C", origin, "rev-parse", "--verify", "-q", "refs/heads/" + branch], { encoding: "utf8" }).status === 0,
+    has: (branch) => spawnSync("git", ["-C", origin, "rev-parse", "--verify", "-q", "refs/heads/" + branch], { encoding: "utf8", windowsHide: true }).status === 0,
     setState(patch) {
       const current = readState();
       for (const [key, value] of Object.entries(patch)) {
@@ -337,6 +351,8 @@ export function world(name, { tier = "standard", shimGit = false } = {}) {
       Object.assign(env, {
         HOME: homeDir, USERPROFILE: homeDir, MP_STATE: state, FAKE_GATE_DIR: gateDir, GIT_TERMINAL_PROMPT: "0",
         MERGE_PR_POLL_SECONDS: "0", MERGE_PR_READBACK_SECONDS: "0", MERGE_HOLDER: "tester-1",
+        // 可信入口默认指向不存在的路径：装了入口的服务器上跑测试也不会转给它（要测转交的用例自己给）
+        CEZAR_TRUST_ENTRY: posix(join(state, "no-trust-entry")),
         GIT_AUTHOR_NAME: "test", GIT_AUTHOR_EMAIL: "test@example.invalid", GIT_COMMITTER_NAME: "test", GIT_COMMITTER_EMAIL: "test@example.invalid",
         GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.autocrlf", GIT_CONFIG_VALUE_0: "false",
         ...(cwdKind === "task" ? w.taskEnv : {}),
@@ -353,6 +369,7 @@ export function world(name, { tier = "standard", shimGit = false } = {}) {
       const where = cwd === "home" ? w.homeRepo() : task;
       const result = spawnSync("bash", [posix(script ?? join(where, ".ai", "bin", "merge-pr.sh")), ...args.map(String)], {
         cwd: where, env: w.env({ ...(tty ? { MERGE_PR_TEST_TERMINAL: "yes" } : {}), ...env }, cwd), encoding: "utf8", timeout,
+        windowsHide: true,
       });
       return w.result(result);
     },
@@ -360,7 +377,7 @@ export function world(name, { tier = "standard", shimGit = false } = {}) {
     runAsync(args, { cwd = "task", env = {}, timeout = 240000 } = {}) {
       const where = cwd === "home" ? w.homeRepo() : task;
       return new Promise((done) => {
-        const child = spawn("bash", [posix(join(where, ".ai", "bin", "merge-pr.sh")), ...args.map(String)], { cwd: where, env: w.env(env, cwd), stdio: ["ignore", "pipe", "pipe"] });
+        const child = spawn("bash", [posix(join(where, ".ai", "bin", "merge-pr.sh")), ...args.map(String)], { cwd: where, env: w.env(env, cwd), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
         let stdout = "";
         let stderr = "";
         const timer = setTimeout(() => child.kill(), timeout);
@@ -377,7 +394,7 @@ export function world(name, { tier = "standard", shimGit = false } = {}) {
       const command = graphMergeCommand(graph, pr);
       const windowsSafe = command.replace("git show origin/main:", "MSYS_NO_PATHCONV=1 git show origin/main:");
       if (windowsSafe === command) throw new Error("图里的 merge 命令没有 git show origin/main:");
-      const result = spawnSync("bash", ["-c", windowsSafe], { cwd: where, env: w.env(env, cwd), encoding: "utf8", timeout });
+      const result = spawnSync("bash", ["-c", windowsSafe], { cwd: where, env: w.env(env, cwd), encoding: "utf8", timeout, windowsHide: true });
       return w.result(result);
     },
     // 公共目录里这个提交的可信副本目录（还没导出时目录不存在）

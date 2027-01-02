@@ -20,7 +20,7 @@
 - 不改受保护路径（`.github/protected-paths.txt`）和其他板块的文件；需要地基改动的，写进 `docs/decisions/{{module}}.md` 和 PR 的"需要地基变更"，停下告诉使用者。
 - 不 rebase，不强推，不用 `--no-verify`。
 
-**审查**：`verify`、`guard`、`e2e`、`Vercel` 全绿后运行 `node .ai/bin/review-run.mjs review <PR 编号> --author <你的家族> --wait-minutes 8`。退出码：0 通过，去合并；5 还在后台运行，原样再运行同一条（累计 60 分钟仍是 5 就停下告诉使用者）；10 要修改，先运行 `node .ai/bin/review-run.mjs repro <PR 编号> --wait-minutes 8`，0 就照 `local/review/<任务>/latest.md` 修，10 再运行 `node .ai/bin/review-run.mjs arbitrate <PR 编号> --author <你的家族> --wait-minutes 8`（0 去修，10 回到审查，11 停下）；11、12、20、21 停下告诉使用者，把输出最后几行贴给他。
+**审查**：`verify`、`guard`、`e2e`、`Vercel` 全绿后运行 `node .ai/bin/review-run.mjs review <PR 编号> --author <你的家族> --wait-minutes 8`。退出码：0 通过，去合并；3 代码审过了、还在等端到端测试，等 `e2e` 通过后原样再运行；5 还在后台运行，原样再运行同一条（累计 60 分钟仍是 5 就停下告诉使用者）；10 要修改，不同意的条目先按 `local/review/<任务>/latest.md` 末尾写的位置记理由，再运行 `node .ai/bin/review-run.mjs repro <PR 编号> --wait-minutes 8`，0 就照 `latest.md` 修全部必修项，10 再运行 `node .ai/bin/review-run.mjs arbitrate <PR 编号> --author <你的家族> --wait-minutes 8`（4 或 0 就只修 `latest.md` 末尾“这一轮要修的”，10 回到审查，11 停下）；11、12、20、21 停下告诉使用者，把输出最后几行贴给他。
 
 **合并**：`bash .ai/bin/merge-pr.sh <PR 编号>`。0 已合并；5 等一会儿原样再运行；6 要使用者合并，停下告诉他；其他停下告诉使用者。
 

@@ -88,6 +88,7 @@ export function gateWorld(prefix, { tier = "standard", cap = 0, rules = ["verify
     process.env.GITHUB_REPOSITORY = REPO;
     const io = {
       git: (...a) => repo.git(...a).trim(), show: (spec) => repo.git("show", spec), api: fakeApi(routes), downloadArtifact: fakeArtifacts(artifacts), repository: () => REPO,
+      readReceipt: (pr) => w.receipts?.[pr] ?? { ok: false, reason: "missing", data: null },
       runDebt: (a) => {
         w.debtCalls.push(a);
         return typeof debt === "function" ? debt(a) : debt;

@@ -249,13 +249,13 @@ describe("HP-3 probe：核验部署来源之后才发请求", () => {
 describe("HP-4 命令行：永远退出 0，只打印一个词", () => {
   test("没有配置：打印 unavailable、退出 0，不输出密钥或地址", () => {
     const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, VERCEL_AUTOMATION_BYPASS_SECRET: SECRET, CEZ_PROBE_SECRET_FILE: join(dirname(script), "no-such-secret-file") };
-    const result = spawnSync(process.execPath, [script, "7", SHA], { encoding: "utf8", env });
+    const result = spawnSync(process.execPath, [script, "7", SHA], { encoding: "utf8", env, windowsHide: true });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, "unavailable\n");
     assert.equal((result.stdout + result.stderr).includes(SECRET), false);
   });
   test("参数不对：同样打印 unavailable、退出 0", () => {
-    const result = spawnSync(process.execPath, [script], { encoding: "utf8", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot } });
+    const result = spawnSync(process.execPath, [script], { encoding: "utf8", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, windowsHide: true });
     assert.equal(result.status, 0);
     assert.equal(result.stdout, "unavailable\n");
   });

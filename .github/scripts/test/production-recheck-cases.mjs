@@ -53,6 +53,7 @@ function chain(name, count) {
 function migrateInChild(input, cwd) {
   const output = execFileSync(process.execPath, ["--import", register, driver], {
     cwd, input: JSON.stringify(input), encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot },
+    windowsHide: true,
   });
   return JSON.parse(output.trim().split("\n").at(-1));
 }
@@ -158,6 +159,7 @@ describe("migrate-schema.mjs 命令行（生产目标，假 pg）：授权复核
         EXPECTED_PRODUCTION_DATABASE_HOST: "prod-db.example.invalid", EXPECTED_PRODUCTION_DATABASE_NAME: "prod_db",
         EXPECTED_DATABASE_HOST: "test-db.example.invalid", EXPECTED_DATABASE_NAME: "test_db", ...env,
       },
+      windowsHide: true,
     });
   }
   test("没有授权复核的结果（PRODUCTION_ACTOR 缺失）：拒绝，不写类型文件", () => {
@@ -301,6 +303,7 @@ describe("recheckProduction：写入前从现在的 origin/main 复核触发者�
         PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_REPOSITORY: REPO_NAME, FAKE_GH_ROUTES: routesFile,
         MAINTAINER_GITHUB_LOGIN: MAINT, MACHINE_GITHUB_LOGIN: MACHINE, GITHUB_REF: "refs/heads/main", GITHUB_ACTOR: actor, GITHUB_TRIGGERING_ACTOR: actor,
       },
+      windowsHide: true,
     });
     const ok = run(MACHINE);
     assert.equal(ok.status, 0, ok.stderr);
@@ -413,6 +416,7 @@ describe("recheckProduction：核验清单绑定核验时的档位，调档后�
     const got = spawnSync(process.execPath, [releaseScript, "manual"], {
       cwd: w.repo.dir, encoding: "utf8",
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_EVENT_PATH: join(w.repo.dir, "event.json"), GITHUB_REPOSITORY: "acme/shop", MAINTAINER_GITHUB_LOGIN: MAINT, GITHUB_REF: "refs/heads/main", GITHUB_ACTOR: MAINT, GITHUB_TRIGGERING_ACTOR: MAINT },
+      windowsHide: true,
     });
     // 没有 gh：查 PR 时失败，所以没有清单、也没有记录文件（核验没过就不留任何东西让后面的步骤用）。
     assert.equal(got.status, 1);

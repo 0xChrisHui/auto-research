@@ -244,7 +244,7 @@ describe("CM-21 命令行", () => {
   function project(name, { registry, spec: specText }) {
     const dir = makeFixtureDir(name);
     dirs.push(dir);
-    execFileSync("git", ["-C", dir, "init", "-q", "-b", "main"]);
+    execFileSync("git", ["-C", dir, "init", "-q", "-b", "main"], { windowsHide: true });
     const write = (rel, text) => {
       mkdirSync(dirname(join(dir, rel)), { recursive: true });
       writeFileSync(join(dir, rel), text);
@@ -254,10 +254,10 @@ describe("CM-21 命令行", () => {
     write("src/app/[region]/pay/page.tsx", "export default function P() { return null; }\n");
     if (registry) write("e2e/support/required-tests.json", JSON.stringify(registry));
     write("e2e/acceptance/checkout.spec.ts", specText);
-    execFileSync("git", ["-C", dir, "add", "-A"]);
+    execFileSync("git", ["-C", dir, "add", "-A"], { windowsHide: true });
     return dir;
   }
-  const exec = (dir) => spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
+  const exec = (dir) => spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8", windowsHide: true });
   const SPEC = spec("checkout:pay-link", 'await page.goto("/cn/pay");');
 
   test("CM-1 夹具退出 1、末行 gaps=1；加了接线（CM-2）后退出 0", () => {
@@ -280,10 +280,10 @@ describe("CM-21 命令行", () => {
   test("只有待核对时退出 1，gaps=0 todo=1；没有登记文件退出 2", () => {
     const own = project("cm21b", { registry: { cases: [rec("payments:a")] }, spec: "" });
     writeFileSync(join(own, "e2e/acceptance/payments.spec.ts"), spec("payments:a", 'await page.goto("/cn/pay");'));
-    execFileSync("git", ["-C", own, "add", "-A"]);
+    execFileSync("git", ["-C", own, "add", "-A"], { windowsHide: true });
     writeFileSync(join(own, "middleware.ts"), "export default 1;\n");
     writeFileSync(join(own, "src/app/[region]/pay/page.tsx"), "x\n");
-    execFileSync("git", ["-C", own, "add", "-A"]);
+    execFileSync("git", ["-C", own, "add", "-A"], { windowsHide: true });
     const r = exec(own);
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stdout.trim().split("\n").at(-1), /gaps=0 todo=1/);
