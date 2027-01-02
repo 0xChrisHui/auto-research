@@ -45,7 +45,7 @@ const nameOf = (category: Category, entry: object): string =>
 
 const isPlaceholder = (entry: object): boolean => (entry as { placeholder?: boolean }).placeholder === true;
 
-export function buildRegistry(modules: readonly (readonly [string, ModuleRegistration])[] = MODULES): Registry {
+export function collectRegistry(modules: readonly (readonly [string, ModuleRegistration])[] = MODULES): Registry {
   const registry = Object.fromEntries(CATEGORIES.map((category) => [category, []])) as unknown as Registry;
   for (const category of CATEGORIES) {
     const byName = new Map<string, Registered<Category>>();
@@ -67,7 +67,7 @@ export function buildRegistry(modules: readonly (readonly [string, ModuleRegistr
 }
 
 let cached: Registry | null = null;
-export const registry = (): Registry => (cached ??= buildRegistry());
+export const registry = (): Registry => (cached ??= collectRegistry());
 
 export const findJob = (name: string) => registry().jobs.find((job) => job.name === name) ?? null;
 

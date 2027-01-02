@@ -2,7 +2,10 @@
 import { processResumeRequests, refreshChannel } from "@/lib/batches/channel";
 import type { JobContext } from "@/lib/contracts/context";
 import type { JobDefinition, JobResult, ModuleRegistration } from "@/lib/contracts/registry";
+import { reapUploads } from "@/lib/uploads/store";
+import { api, mcpTools } from "./api";
 import { capabilities } from "./capabilities";
+import { PLACEHOLDER_INGEST, runPlaceholderIngest } from "./placeholder-ingest";
 import { batchProbe, budgetProbe, claudeSubProbe, localProbe, localReportProbe, notifyProbe, releaseProbe } from "./probes";
 import { runSampleIngest, sampleAdapter } from "./sample";
 
@@ -24,6 +27,12 @@ async function syncSubscription(context: JobContext): Promise<JobResult> {
   return { outcome: "done", reason: status?.op === "status" ? "已更新状态" : "调用桥没有应答" };
 }
 
+/** 回收超过 24 小时没传完的上传（计划 1.12）。 */
+async function reapStaleUploads(context: JobContext): Promise<JobResult> {
+  const removed = await context.db.tx(reapUploads);
+  return removed > 0 ? { outcome: "done", reason: `回收 ${removed} 个未完成的上传` } : { outcome: "nothing-to-do", reason: "没有过期的上传" };
+}
+
 const probe = (name: string, run: JobDefinition["run"], options: Partial<JobDefinition> = {}): JobDefinition => ({
   name,
   host: "server",
@@ -36,6 +45,8 @@ export const registration: ModuleRegistration = {
   jobs: [
     { name: "foundation.sample-ingest", host: "server", manual: "allowed", run: runSampleIngest },
     { name: "foundation.claude-sub-sync", host: "server", everyMinutes: 15, manual: "disabled", run: syncSubscription },
+    { name: "foundation.upload-reaper", host: "server", everyMinutes: 60, manual: "disabled", run: reapStaleUploads },
+    { name: PLACEHOLDER_INGEST, host: "server", manual: "allowed", placeholder: true, run: runPlaceholderIngest },
     probe("foundation.budget-probe", budgetProbe, { exclusive: false }),
     probe("foundation.batch-probe", batchProbe),
     probe("foundation.claude-sub-probe", claudeSubProbe),
@@ -45,6 +56,13 @@ export const registration: ModuleRegistration = {
     { name: "foundation.local-probe", host: "local", manual: "local-only", run: localProbe },
   ],
   sourceAdapters: [sampleAdapter],
+  api,
+  mcpTools,
   capabilities,
-  queues: [{ name: "fetch_requests:sample", consumer: "foundation.sample-ingest" }],
+  queues: [
+    { name: "fetch_requests:sample", consumer: "foundation.sample-ingest" },
+    { name: "fetch_requests:text", consumer: PLACEHOLDER_INGEST, placeholder: true },
+    { name: "fetch_requests:link", consumer: PLACEHOLDER_INGEST, placeholder: true },
+    { name: "fetch_requests:file", consumer: PLACEHOLDER_INGEST, placeholder: true },
+  ],
 };

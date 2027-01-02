@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { Checkpoint, HostKind, JobContext } from "../contracts/context.ts";
 import type { JobDefinition, JobResult } from "../contracts/registry.ts";
+import { outageFromDatabase } from "../db/outage.ts";
 import type { Db, Tx } from "../db/types.ts";
 import { createContext, type ContextOptions } from "../runtime/context.ts";
 
@@ -138,6 +139,13 @@ export async function runJob(definition: JobDefinition, options: RunJobOptions):
       result = await definition.run(context);
       outcome = result.skipped ? "skipped" : result.outcome;
     } catch (error) {
+      // 库出事（额度用完、连不上）：尽量记一笔，然后让整轮停下（计划 1.9）。
+      if (outageFromDatabase(error)) {
+        await tx((t) => t.exec("update runs set status = 'failed', reason = '数据库额度用完或连不上', finished_at = now() where id = $1", [runId])).catch(
+          () => {},
+        );
+        throw error;
+      }
       outcome = "failed";
       failure = failureReason(error);
       console.error("job failed", job, error instanceof Error ? error.constructor.name : "unknown");

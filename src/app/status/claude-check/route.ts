@@ -1,0 +1,23 @@
+// POST /status/claude-check：维护者点“检查 Claude 连接”。real-chain 适配器可以带自己的引用编号。
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { checkClaudeConnection } from "@/features/foundation/claude-check";
+import { maintainerForRoute } from "@/lib/auth/guard";
+import { originRefused, sameOrigin } from "@/lib/auth/origin";
+import { serverDb } from "@/lib/db/server";
+import { databaseNotice, readBody } from "@/lib/http";
+import { createContext } from "@/lib/runtime/context";
+
+export const maxDuration = 300;
+
+const Body = z.strictObject({ ref: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/i).optional() });
+
+export const POST = databaseNotice(async (request: Request): Promise<Response> => {
+  const me = await maintainerForRoute();
+  if (me instanceof Response) return me;
+  if (!sameOrigin(request)) return originRefused();
+  const body = await readBody(request, Body);
+  if (body instanceof Response) return body;
+  const context = await createContext({ run: me.run, db: serverDb() });
+  return Response.json(await checkClaudeConnection(context, body.ref ?? `cc-${randomUUID()}`));
+});

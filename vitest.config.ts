@@ -17,5 +17,7 @@ export default defineConfig({
     exclude: ["node_modules/**", "local/**", "e2e/acceptance/**", "e2e/features/**"],
     setupFiles: ["./vitest.setup.ts"],
     testTimeout: 20000,
+    // 进程内 Postgres 建库要几秒，几个测试文件并行时更慢。
+    hookTimeout: 60000,
   },
 });

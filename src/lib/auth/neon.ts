@@ -9,7 +9,8 @@ export function neonAuth(env: Record<string, string | undefined> = process.env):
   const baseUrl = (env.NEON_AUTH_BASE_URL ?? "").trim();
   const secret = (env.NEON_AUTH_COOKIE_SECRET ?? "").trim();
   if (baseUrl === "" || secret.length < 32) return null;
-  instance ??= createNeonAuth({ baseUrl, cookies: { secret } });
+  // 会话缓存 300 秒：吊销登录最多 5 分钟后生效（NA-07）。
+  instance ??= createNeonAuth({ baseUrl, cookies: { secret, sessionDataTtl: 300 } });
   return instance;
 }
 

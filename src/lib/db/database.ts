@@ -4,6 +4,7 @@ import "server-only";
 import pg from "pg";
 import type { EnvLike } from "../runtime/environment.ts";
 import { connectionString, DatabaseConfigError, isIdentifier, schemaOverride, slotMode, type DbRole } from "./connection.ts";
+import { markDatabaseError, retryableConnect } from "./outage.ts";
 import type { Db, Insert, Row, TableName, Tx } from "./types.ts";
 
 // 时间按 ISO 字符串、int8 和 numeric 按数字返回，和生成的类型一致。
@@ -11,7 +12,7 @@ const asIso = (oid: number) => {
   const parse = pg.types.getTypeParser(oid);
   return (value: string) => (parse(value) as Date).toISOString();
 };
-const PARSERS = new Map<number, (value: string) => unknown>([
+export const PARSERS = new Map<number, (value: string) => unknown>([
   [20, Number],
   [1700, Number],
   [1082, (value) => value],
@@ -41,13 +42,36 @@ async function columnsOf(client: Client, table: string): Promise<Map<string, str
   return found;
 }
 
+/** 计算节点唤醒时第一次连接可能失败：按退避重试，一共最多 3 次（NP-03）。不加心跳。 */
+export const CONNECT_TIMEOUT_MS = 15_000;
+export const CONNECT_TRIES = 3;
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export async function connectWithRetry<T>(connect: () => Promise<T>, sleep: (ms: number) => Promise<void> = pause): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await connect();
+    } catch (error) {
+      if (attempt >= CONNECT_TRIES || !retryableConnect(error)) throw markDatabaseError(error);
+      await sleep(attempt * 1000);
+    }
+  }
+}
+
 export function wrapClient(client: Client): Tx {
-  const query = async <R>(text: string, values?: readonly unknown[]): Promise<R[]> =>
-    (await client.query(text, values ? [...values] : undefined)).rows as R[];
+  const send = async (text: string, values?: readonly unknown[]) => {
+    try {
+      return await client.query(text, values ? [...values] : undefined);
+    } catch (error) {
+      throw markDatabaseError(error);
+    }
+  };
+  const query = async <R>(text: string, values?: readonly unknown[]): Promise<R[]> => (await send(text, values)).rows as R[];
   return {
     query,
     one: async <R>(text: string, values?: readonly unknown[]) => (await query<R>(text, values))[0] ?? null,
-    exec: async (text, values) => (await client.query(text, values ? [...values] : undefined)).rowCount ?? 0,
+    exec: async (text, values) => (await send(text, values)).rowCount ?? 0,
     async insert<T extends TableName>(table: T, values: Insert<T>, onConflict = ""): Promise<Row<T> | null> {
       const types = await columnsOf(client, table);
       const entries = Object.entries(values as Record<string, unknown>).filter(([, value]) => value !== undefined);
@@ -82,7 +106,7 @@ export function createDatabase(role: DbRole, options: DatabaseOptions = {}): Db 
       connectionString: connectionString(env, role),
       max: options.poolSize ?? 5,
       idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 10_000,
+      connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
       query_timeout: 60_000,
       allowExitOnIdle: true,
       application_name: `auto-research-${role}`,
@@ -114,18 +138,22 @@ export function createDatabase(role: DbRole, options: DatabaseOptions = {}): Db 
   }
 
   const tx = async <R>(run: string | null, work: (tx: Tx) => Promise<R>): Promise<R> => {
-    const client = await getPool().connect();
+    const client = await connectWithRetry(() => getPool().connect());
+    const statement = (text: string, values?: unknown[]) =>
+      client.query(text, values).catch((error: unknown) => {
+        throw markDatabaseError(error);
+      });
     let broken = false;
     try {
-      await client.query("begin");
+      await statement("begin");
       if (slotMode(env)) await bindSlot(client);
       else {
         const schema = schemaOverride(env);
-        if (schema) await client.query(`set local search_path to ${schema}, pg_catalog`);
+        if (schema) await statement(`set local search_path to ${schema}, pg_catalog`);
       }
-      if (run !== null) await client.query("select set_config('app.fixture_run', $1, true)", [run]);
+      if (run !== null) await statement("select set_config('app.fixture_run', $1, true)", [run]);
       const result = await work(wrapClient(client));
-      await client.query("commit");
+      await statement("commit");
       return result;
     } catch (error) {
       await client.query("rollback").catch(() => {

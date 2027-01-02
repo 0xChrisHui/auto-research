@@ -1,9 +1,13 @@
 // 样板来源和样板入库任务（计划 3.1 第 8 项）：证明"来源 → 入库 → 运行记录"这条链路通。
+// 样板任务同时是 sample 种类投喂（/debug/sample）的唯一消费者，和 collect 不抢同一种投喂。
+import { randomUUID } from "node:crypto";
 import type { JobContext } from "@/lib/contracts/context";
 import type { JobResult } from "@/lib/contracts/registry";
 import type { Candidate, SourceAdapter } from "@/lib/contracts/source-adapter";
 import { guardedFetch } from "@/lib/net/guarded-fetch";
 import { bodyText } from "@/lib/adapters/transport";
+import { consumeFetchRequests } from "@/lib/queue/consume";
+import { itemFromRequest } from "./intake";
 
 const CANDIDATES_URL = "https://sample.invalid/candidates";
 
@@ -65,7 +69,21 @@ export async function ingestSampleSource(context: JobContext): Promise<{ added: 
 }
 
 export async function runSampleIngest(context: JobContext): Promise<JobResult> {
-  const { added, problems } = await ingestSampleSource(context);
-  for (const problem of new Set(problems)) context.note(problem);
+  let added = 0;
+  // 样板来源的地址 sample.invalid 只有模拟模式下有应答。
+  if (context.adapters.mode === "mock") {
+    const source = await ingestSampleSource(context);
+    added += source.added;
+    for (const problem of new Set(source.problems)) context.note(problem);
+  }
+  const fed = await consumeFetchRequests(
+    context,
+    ["sample"],
+    context.invocationId ?? randomUUID(),
+    (t, request) => itemFromRequest(t, context.run, request, "样板投喂"),
+    context.deadline,
+  );
+  added += fed.done;
+  if (fed.rejected + fed.failed > 0) context.note(`有 ${fed.rejected + fed.failed} 条投喂没处理成`);
   return added > 0 ? { outcome: "done", reason: `新增 ${added}` } : { outcome: "nothing-to-do", reason: "没有新资料" };
 }
