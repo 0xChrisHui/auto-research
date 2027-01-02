@@ -18,7 +18,7 @@
   - 测试库与生产库隔离：测试用 `business_test`，正式用 `business_prod`，分在两个 Neon 项目。
   - 开发账户只拿测试密钥。
   - 合并绑定已审查的提交号。
-  - 两层合并：板块 PR 进 `integration`；发布 PR 过三道关（另一模型家族审查通过、机器检查全绿、生产迁移数不超过 `docs/ops/authorizations.md` 里的 `prodMigrationMaxFiles`）后，由机器账号合进 `main`。每次合进 `main` 都通知你。
+  - 两层合并：板块 PR 进 `integration`；发布 PR 过三道关（另一模型家族审查通过、机器检查全绿、生产迁移数不超过 `docs/ops/authorizations.md` 里的 `prodMigrationMaxFiles`）后，由你合进 `main`（CR-004：机器账号不进越过名单，守卫为红的 PR 也由你合）。
 - **审查范围：**
   - 普通板块 PR 允许同家族审查。
   - 下面这些必须由另一模型家族审查：严格类 PR（改守卫、CI、规则集、锁定测试，或含破坏性迁移）、地基修订、发布 PR、D1 清单 PR。
@@ -521,13 +521,12 @@ E3 至少演练一次"外部服务不可用时，核心采集和工作台仍然�
 | `TEST_MIGRATOR_DATABASE_URL` | 测试迁移、体检 | — | — | — | — | — | — | `db-admin` Environment（只允许 `main`） |
 | `SCHEMA_DATABASE_URL` | 生产迁移 | — | — | — | — | — | — | `prod-db-admin` Environment（只允许 `main`） |
 | `EXPECTED_DATABASE_HOST`、`EXPECTED_DATABASE_NAME`；`EXPECTED_PRODUCTION_DATABASE_HOST`、`EXPECTED_PRODUCTION_DATABASE_NAME` | 迁移工作流核对目标库 | — | — | — | — | — | — | 仓库 Actions 变量（非密钥；生产这两个在 G2 配） |
-| 机器账号令牌 | 合并入口 | — | 不放；只在可信启动器读的文件里（600，仓库外），只交给合并命令的子进程 | — | — | — | — | — |
-| 开发账号令牌 | 开发会话（推分支、开 PR、读证据） | — | 开发用户 | — | — | — | — | — |
+| 机器账号令牌（CR-004：兼作开发账号） | 开发会话、提交服务（推分支、开 PR、读证据、触发审查） | — | 开发用户 | — | — | — | — | — |
 | Cezar 驾驶舱口令、通知令牌与 `chat_id` | Cezar | — | 服务器上 Cezar 的服务配置 | — | — | — | — | — |
 | AI 命令行登录（Claude Code、Codex） | 开发会话、审查调用 | — | 以实际运行它们的 `agent` 系统用户各登录一次 | — | — | — | — | — |
 
 **补充规则：**
-- **机器账号令牌：** 按附录 B.6 用细粒度令牌（只授权本仓库，设到期日，权限照 B.6 那一条）。附录 B.7 的表里写的是经典令牌（`repo`、无 `workflow`），两处不一致，按更具体的 B.6 做；D1 发现细粒度令牌缺权限时，再按 B.7 改用经典令牌，并记进 `docs/field-notes.md`。
+- **机器账号令牌：** 按附录 B.6 用细粒度令牌（CR-004：和同一执行器上另一个项目共用一把，授权范围含两个仓库；设到期日，权限照 B.6 那一条）。附录 B.7 的表里写的是经典令牌（`repo`、无 `workflow`），两处不一致，按更具体的 B.6 做；D1 发现细粒度令牌缺权限时，再按 B.7 改用经典令牌，并记进 `docs/field-notes.md`。
 - **变量名：** 密钥变量不以 `NEXT_PUBLIC_` 开头。
 - **第三方服务的变量名（CR-001）：** 测试、正式两套用同一组名字，按上表分落点；`src/lib/env/manifest.ts` 和 `.env.example` 照这组写，和 `docs/intake-checklist.json` 一致。
   - Claude：`ANTHROPIC_API_KEY`、`ANTHROPIC_WORKSPACE_ID`；
@@ -578,8 +577,8 @@ E3 至少演练一次"外部服务不可用时，核心采集和工作台仍然�
 ### 1.16 发布与上线顺序
 
 **以后每次发布：**
-1. 发布 PR 合进 `main`，过 0.1 节的三道关。
-2. 生产迁移由 `migrate.yml production` 执行：标准档在授权上限内由机器账号触发，超出上限由你触发（附录 B.5）。迁移内容是不是只追加、有没有破坏性，由迁移工作流按类别核验，不靠文件数。
+1. 发布 PR 过 0.1 节的三道关后，由你合进 `main`（CR-004）。
+2. 生产迁移由 `migrate.yml production` 执行：标准档在授权上限内由机器账号触发，超出上限由你触发（附录 B.5）；两种都要你在 `prod-db-admin` 环境里批准（CR-004）。迁移内容是不是只追加、有没有破坏性，由迁移工作流按类别核验，不靠文件数。
 3. Vercel Production 在合并后自动部署。迁移还没跑完的那几分钟里，新代码碰到不存在的表或列（SQLSTATE 42P01、42703），只让那个功能显示"正在升级，请稍后"，其他页面照常。
 4. 采集器的更新任务，等同一提交需要的迁移成功、冒烟通过后才切换。同一个提交重复触发，只切换一次（`foundation:release-switch`）。
 
@@ -939,7 +938,7 @@ E3 至少演练一次"外部服务不可用时，核心采集和工作台仍然�
 
 | 护栏（附录 B） | 谁来装 | 怎么证明（阶段） |
 |---|---|---|
-| `main-lock`、`production-lock`、`integration`、`manual-test` 规则集，越过名单按标准档配 | 你（D2、E3；地基在 `docs/stage0-report.md` 写分步说明）；越过名单能不能点名机器账号，按"到 D1 才做"第 15 项办 | D3 第 7 步：开发身份的两个 PR 都合不进去；E3 动作 1：机器账号直推 `main` 被拒；E3 动作 4：改弱守卫被拦（RK-016） |
+| `main-lock`、`production-lock`、`integration`、`manual-test` 规则集，越过名单只有你（CR-004） | 你（D2、E3；地基在 `docs/stage0-report.md` 写分步说明） | D3 第 7 步：开发身份的两个 PR 都合不进去；E3 动作 1：机器账号直推 `main` 被拒；E3 动作 4：改弱守卫被拦（RK-016） |
 | 健康探针 `/api/health` | 地基 | `foundation:health`；E2 `preflight --foundation` 的 7.4、8.10 行 |
 | `ops-board` 不部署 | 地基（`vercel.json`） | E2：`ops-board` 上的提交没有新预览部署 |
 | 目录约定与受保护路径 | 模板已有，地基补登记适配器等文件 | 地基 PR 上守卫 `guard` 绿；E3 改弱守卫被拦 |
@@ -956,7 +955,7 @@ E3 至少演练一次"外部服务不可用时，核心采集和工作台仍然�
 | 检查命令、ESLint 零豁免、排除 `local/` | 地基 | 地基 PR 上 `pnpm verify` 绿；地基审查核对四个配置文件 |
 | 锁定验收、名称表、验收登记、交付开关 | 地基 | `pnpm acceptance` 绿；E1b 契约缺口审计；E1c 用参考实现验证 `topics`；E2 动作 8（`required-tests.mjs proofs` 在地基 PR 报告上证明用例两个视口都过） |
 | CI 工作流（随模板在 `.github/`） | 模板已有，地基只核对；`e2e.yml` 的 `env:` 行由你在 E2 动作 3 移到位 | 地基 PR 上 `ci`、`guard`、`e2e` 都绿 |
-| 生产迁移入口 | 你从 `main` 手动触发 `migrate.yml production`；标准档在授权上限内可由机器账号触发 | G2 第一次生产迁移成功（1.16 节） |
+| 生产迁移入口 | 你从 `main` 手动触发 `migrate.yml production`；标准档在授权上限内可由机器账号触发；都要你在环境里批准（CR-004） | G2 第一次生产迁移成功（1.16 节） |
 | 密钥分层（B.7） | 你在 D1 配，E2 验 | 1.14 节"核对"四步；只有 `manual-test` 的 `/debug` 显示标记变量（RK-018） |
 | 夹具与联调隔离 | 地基写开关；你按 1.14 节配 | E2、E3 隔离演练：`manual-test` 和模拟生产的夹具接口都返回 404；跨运行编号读不到数据（RK-020） |
 | 服务器隔离 | 地基写 `ops/systemd/`，你在地基合并后装 | `check-isolation.sh` 全部 PASS；E3 演练 `drill-limits.sh`（RK-007） |
@@ -2894,13 +2893,9 @@ E3 动作 3 用 `node .ai/bin/real-chain.mjs`，在联调分支 `manual-test` �
     - **订阅通道（CR-002）：** 你用 root 建 `ar-claude` 用户和 `ar-claude-prod`、`ar-claude-test` 两个组，把开发用户加进测试组；以 `ar-claude` 身份装固定版本的 Claude Code、关闭自动更新；把本人已有的那份订阅凭证原样拷进 `~/.config/ar-claude/oauth.env`（600，拷贝时不显示内容），签发日期记进配置；到期换发时两处一起换（CR-003）。AI 给每一步的命令，只读回权限和版本，不读凭证。
 15. **GitHub：**
     - 建公开仓库（"已定的决定"）。
-    - 按附录 B.6 配规则集，以及机器账号和开发账号各自的令牌（1.14 节）。
+    - 按附录 B.6 配规则集，以及机器账号的令牌（1.14 节；CR-004：兼作开发账号）。
     - 配仓库变量：`MAINTAINER_GITHUB_LOGIN`、`MACHINE_GITHUB_LOGIN`、`EXPECTED_DATABASE_HOST`、`EXPECTED_DATABASE_NAME`。
-    - **越过名单（GH-07）：** GitHub 文档说越过权限只能给角色、团队和 GitHub App。
-      - 先在规则集的网页上实测，能不能直接点名机器账号（模式"仅限 PR"）。
-      - 能，就照附录 B.6 配。
-      - 不能，退路是建组织、建只含机器账号的团队，或者用 GitHub App。这些是账户级、组织级操作，按台账规矩交给底座会话做。
-      - 解决之前，守卫为红的那几类 PR（装潢、类型同步、锁定测试勘误、追加式地基迁移、地基修订、`main` 同步）一律由你合并。手册对"合并入口还没接入"的情形本来就是这样规定的（附录 B.5"按档位合并"）。
+    - **越过名单（GH-07）：** 机器账号不进任何越过名单（CR-004）；发布 PR 和守卫为红的 PR 由你合。
 16. **审查调用：** 在另一模型家族（Codex）实际运行的位置，验一次它能读发布提交、能签审查回执（RK-004）。
 17. **额度表与授权：**
     - `docs/capacity-budget.md`：每个服务一行，加一个告警。e2e 的上传量（全量一次约 48 MiB）和 Neon 的存储、传输也各占一行。
