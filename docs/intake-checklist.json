@@ -283,9 +283,13 @@
         "expect": "main-lock 规则集存在且 enforcement 为 active"
       },
       "verify_step": "D3",
-      "status": "not_started",
+      "status": "verified",
       "notes": "D2 推完文档后建，D3 邀请机器账号前确认 Active；E3 补必过检查并关 strict。机器账号能否点名进越过名单见 github-repo 一项（GH-07）",
-      "evidence": null,
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2027-01-01T18:35:00-07:00",
+        "summary": "GET rulesets 200：main-lock active，越过名单只有仓库管理员角色（PR 方式）"
+      },
       "batch": 1,
       "consumers": [
         {
@@ -377,7 +381,7 @@
         "expect": "权限为 write，不是 admin 或 maintain"
       },
       "verify_step": "E3",
-      "status": "not_started",
+      "status": "configured",
       "credential_scopes": [
         "actions:write",
         "checks:read",
@@ -386,8 +390,12 @@
         "pull_requests:write",
         "metadata:read"
       ],
-      "notes": "令牌只放可信启动器读的文件（600，仓库外），只交给合并命令的子进程，不进开发用户环境文件（plan 1.14）；不给 Workflows、Administration、Environments、Secrets、Variables 权限。细粒度令牌缺权限时按 B.7 改经典令牌 repo 并记 field-notes",
-      "evidence": null,
+      "notes": "令牌只放可信启动器读的文件（600，仓库外），只交给合并命令的子进程，不进开发用户环境文件（plan 1.14）；不给 Workflows、Administration、Environments、Secrets、Variables 权限。细粒度令牌缺权限时按 B.7 改经典令牌 repo 并记 field-notes。2027-01-01 CR-004：兼作开发账号，令牌在开发环境文件里，不在任何越过名单",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2027-01-01T18:35:00-07:00",
+        "summary": "协作者权限读回 write（非 admin）；按 CR-004 兼作开发账号；直推保护在 E3 验"
+      },
       "batch": 1,
       "consumers": [
         {
@@ -433,7 +441,7 @@
         "expect": "两个 PR 都合不进去"
       },
       "verify_step": "D3",
-      "status": "not_started",
+      "status": "verified",
       "credential_scopes": [
         "contents:write",
         "pull_requests:write",
@@ -442,8 +450,12 @@
         "statuses:read",
         "metadata:read"
       ],
-      "notes": "开发账号不在任何越过名单里；放开发用户的服务器环境（Cezar 与 AI 会话用），不给 Workflows 权限",
-      "evidence": null,
+      "notes": "开发账号不在任何越过名单里；放开发用户的服务器环境（Cezar 与 AI 会话用），不给 Workflows 权限。按 CR-004 与 machine-account 是同一个账号同一把令牌（另带 actions:write）",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2027-01-01T18:35:00-07:00",
+        "summary": "D3 两个只改规则文件的 PR 均被规则集拒绝合并并已关闭（按 CR-004 与机器账号同一令牌）"
+      },
       "batch": 1,
       "consumers": [
         {
@@ -1248,9 +1260,13 @@
         "expect": "任务正常结束且提交可见"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "notes": "AGENT_CLI_LOGIN 是登录凭据的逻辑名，不是真实环境变量；登录要在交互终端里完成；2026-12-28 定分工：Claude Code（Opus 5.5，推理强度 high）写代码，Codex（astra 6.3）审查和代决，Codex 全局默认 12-28 已改 gpt-6.3-astra；D3 在 .ai/cezar/config.json 设 defaultRunner claude、defaultModels（claude-opus-5-5、gpt-6.3-astra）和 claude 命名模型；claude runner 是否沿用默认模型和推理强度【待验证】",
-      "evidence": null,
+      "status": "verified",
+      "notes": "AGENT_CLI_LOGIN 是登录凭据的逻辑名，不是真实环境变量；登录要在交互终端里完成；2027-01-01 你定分工：Claude Code（claude-sonnet-5-6，推理强度 max）写代码，Codex（gpt-6.2-sol）审查和代决。D3 实测：图节点不读 .ai/cezar/config.json 的 defaultModels；写代码的模型和强度由服务器上本项目专用的 Claude 账号设置与路由脚本决定（设置文件不认 max，用环境变量），Codex 用服务器全局默认",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2027-01-01T18:35:00-07:00",
+        "summary": "项目副本里无界面跑通改文件、提交、审查、合并；实测模型 claude-sonnet-5-6（max）与 gpt-6.2-sol"
+      },
       "batch": 1,
       "consumers": [
         {
@@ -1347,9 +1363,13 @@
         "expect": "两台设备都能登录并看到任务列表"
       },
       "verify_step": "D3",
-      "status": "not_started",
+      "status": "configured",
       "notes": "CEZ_PREVIEW_* 取值与 ci-variables 的 TEST_VERCEL_* 相同，都不是密钥；没配时探针不起作用，红灯只按日志分类。另一份口令存你的密码管理器",
-      "evidence": null,
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2027-01-01T18:35:00-07:00",
+        "summary": "固定版服务开机自启、项目已登记、接口读回正常；预览探针变量未配；手机和电脑登录待你确认"
+      },
       "batch": 1,
       "consumers": [
         {
@@ -1396,9 +1416,13 @@
         "expect": "手机收到测试消息"
       },
       "verify_step": "D3",
-      "status": "not_started",
+      "status": "configured",
       "notes": "D3 前必须已通过；只在要你决定时提醒，不做心跳",
-      "evidence": null,
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2027-01-01T18:35:00-07:00",
+        "summary": "熔断测试的卡点通知脚本返回送达确认；手机是否收到待你确认"
+      },
       "batch": 1,
       "consumers": [
         {

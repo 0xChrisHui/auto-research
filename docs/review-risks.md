@@ -20,7 +20,7 @@
 | RK-001 | direction-review #2 | 每天的批量整理跨定时轮次时重复提交、超时或丢结果 | 已改计划 | 锁定用例 `foundation:batch-resume`（模拟延迟完成、部分失败、重启恢复）；D1 跑一次真实批量联调 | foundation | E2 | 未关闭 | |
 | RK-002 | direction-review #4 | 来源、命令、接口、MCP 工具的共享入口被多个板块争用，板块互等或越界 | 已改计划 | C3 运行 `node .github/scripts/path-pattern.mjs owners docs/modules.json <每个共享入口>`，每个只有一个业主；锁定用例 `foundation:registry-collect` | foundation | E2 | 未关闭 | |
 | RK-003 | direction-review #5 | 课题文件同步覆盖自动调整，或恢复已暂停的渠道 | 已改计划 | 锁定用例 `strategy:bounds-merge` | strategy | F2 | 未关闭 | |
-| RK-004 | direction-review #8 | 发布审查的登录、服务器拉代码的凭据缺失，发布链卡住 | 已改计划 | D1 在凭据实际运行的位置逐项核对（接入清单对应项）；手册 3.5.5"【必验】审查调用可用" | 你 | D3 | 未关闭 | |
+| RK-004 | direction-review #8 | 发布审查的登录、服务器拉代码的凭据缺失，发布链卡住 | 已改计划 | D1 在凭据实际运行的位置逐项核对（接入清单对应项）；手册 3.5.5"【必验】审查调用可用" | 你 | D3 | 已关闭 | docs/field-notes.md 第一节“基本跑通”和第三节“发布审查链路”（2027-01-01：服务器拉推代码、另一家审查、回执签发运行 53229050268） |
 | RK-005 | direction-review #9 | 多个服务的花费没有总边界，并发调用一起冲过上限 | 预留额度已改计划；你在 T18 定"先测试再定总额"，测试期用各服务自己的上限 | 锁定用例 `foundation:budget-reserve`（并发预留不超额）；D1 逐项核对每个服务是硬停还是只提醒 | foundation | E2 | 未关闭 | |
 | RK-006 | direction-review #10 | 会员正文和研究日志被送进未批准的外部服务 | 你在 T19 选了和公开资料一样处理（批准交给 Claude、Voyage）；实验只用公开资料已改计划 | 锁定用例 `lab:public-only`（实验只取公开资料）；`library:private-embed-gate` | lab | F2 | 未关闭 | |
 | RK-007 | direction-review #11 | 采集器和同机另一个重要服务共存，故障或越权影响它 | 已改计划 | D1：`bash ops/systemd/check-isolation.sh` 全部 PASS 才启用采集器；E3 演练：在采集器用户下运行 `bash ops/systemd/drill-limits.sh`（吃满内存上限被 systemd 停掉、CPU 被限额），同时 `systemctl is-active` 核对同机其他服务仍是 active，结果记 `docs/field-notes.md` | 你 | E3 | 未关闭 | |
@@ -29,13 +29,13 @@
 | RK-010 | direction-review #14 | 外部服务掉线导致整晚空转，或拖停全部任务 | 已改计划 | E3 演练"外部服务不可用时，核心采集和工作台仍然可用" | foundation | E3 | 未关闭 | |
 | RK-011 | direction-review #3 | 新手的最小安装跑不通 | 已改计划 | 锁定用例 `kit:minimal-install`（干净的 Windows 环境） | kit | F2 | 未关闭 | |
 | RK-012 | direction-review #6 | 实验卡住拖累核心功能；核心目标"挖到普通搜索漏掉的资料"没有检验 | 已改计划 | 锁定用例 `lab:baseline-eval` | lab | F2 | 未关闭 | |
-| RK-013 | direction-review #7 | 正式环境发不出故障和预算提醒邮件 | 已改计划 | D1 用正式发件身份发到指定邮箱一次 | 你 | D3 | 未关闭 | |
+| RK-013 | direction-review #7 | 正式环境发不出故障和预算提醒邮件 | 已改计划 | D1 用正式发件身份发到指定邮箱一次 | 你 | F2 | 未关闭 | 到期点 2027-01-01 由 D3 改 F2：你 2026-12-28 定正式发件身份的核对挪到 F2（接入清单 resend-domain，plan 里“真实验证等第 2 批”）；测试发件已通过 |
 | RK-014 | direction-review #1 | X 的按账号追踪、出处、花费没验证就上线 | 已改计划（你在 T15 已定官方渠道） | 锁定用例 `feeds:x-gate`；D1 小额真实调用 | feeds | F2 | 未关闭 | |
 | RK-015 | plan-draft §8 第 2 条（C2 自查，非评审条目） | `pgvector`、`pg_trgm` 装进业务 schema 后，迁移、体检、类型生成或预览槽位被拦，检索做不起来 | 已改计划 | D1：按 plan 1.3 节装扩展后运行 `node scripts/d1-probe.mjs schema`；E2 前 `migrate.yml bootstrap-test` 跑地基迁移（含 `halfvec` 列、HNSW 与 GIN trgm 索引）成功且 `db-advisors.yml` 通过；不过按 provider-variants NP-06 降级 | foundation | E2 | 未关闭 | |
 | RK-016 | provider-variants GH-07（C3 核对，非评审条目） | 规则集越过名单不能点名个人账号，给 Write 角色会让开发账号也能越过保护 | 已改计划（plan"到 D1 才做"第 15 项：先实测，不行由底座会话办组织或 App；解决前守卫为红的类别由你合并） | D3 第 7 步：开发身份开的只改 `docs/tier.md`、只改 `docs/ops/authorizations.md` 的两个 PR 都合不进去；E3 动作 1：机器账号直推 `main` 被拒 | 你 | E3 | 未关闭 | |
 | RK-017 | provider-variants VO-15（C3 核对，非评审条目） | Voyage 训练 opt out 没办完就把会员正文、研究日志送去向量化 | 已改计划 | 锁定用例 `library:private-embed-gate`；D1 在 Voyage 控制台读回 opt out 设置后才打开闸门 | library | F2 | 未关闭 | |
 | RK-018 | plan-review #01 | 真实测试 key、Neon Auth 联调值进了普通 PR 预览，PR 代码能读到 | 已改计划 | 命令检查：`vercel env ls preview` 只列名称和范围，普通预览没有真实 key 和 `NEON_AUTH_*`；锁定用例 `foundation:debug-page`（普通预览显示"标记变量：无"）；plan 1.14 节"核对"四步 | 你 | E2 | 未关闭 | |
-| RK-019 | plan-review #02 | 服务器和 GitHub 的密钥落点、读取者不清，开发身份能读到管理连接或机器令牌 | 已改计划 | D3 第 7 步：开发身份的 PR 合不进去；命令检查：以开发用户运行 `test -r <正式采集器环境文件>`，退出码非 0；`bash ops/systemd/check-isolation.sh` 全部 PASS | 你 | D3 | 未关闭 | |
+| RK-019 | plan-review #02 | 服务器和 GitHub 的密钥落点、读取者不清，开发身份能读到管理连接或机器令牌 | 已改计划 | D3 第 7 步：开发身份的 PR 合不进去；命令检查：以开发用户运行 `test -r <正式采集器环境文件>`，退出码非 0；`bash ops/systemd/check-isolation.sh` 全部 PASS | 你 | E3 | 未关闭 | 到期点 2027-01-01 由 D3 改 E3：后两项要地基交付 `ops/systemd/`、装好采集器用户后才有对象可查（与 RK-007 同期）；第一项已过（field-notes 第三节“D3 第 7 步”） |
 | RK-020 | plan-review #03 | 联调分支或模拟生产上的夹具接口还开着，能写数据 | 已改计划（决定 1 = B） | 锁定用例 `foundation:fixture-auth`；命令检查：`curl -s -o /dev/null -w '%{http_code}' -X POST <manual-test 地址>/api/debug/fixtures/seed` 返回 404；plan"到 D1 才做"第 23 项的四目标隔离演练 | foundation | E3 | 未关闭 | |
 | RK-021 | plan-review #04 | 行级策略比计划宽，夹具事务读写到真实行，或生产能清理真实数据 | 已改计划 | 锁定用例 `foundation:table-rw`、`foundation:fixture-cleanup`；`db-advisors.yml` 体检通过 | foundation | E2 | 未关闭 | |
 | RK-022 | plan-review #05 | 大文件读回、全量导出撞平台的 4.5 MB 响应上限，分片异常没有定义 | 已改计划 | 锁定用例 `foundation:upload-chunked`、`library:feed-screenshot`、`library:export-roundtrip`；E3 动作 3 最小真实链路的 upload 项 | foundation | F2 | 未关闭 | |
@@ -78,7 +78,7 @@
 | RK-059 | direction-review CR-002 #5 | 超时、重启或切换通道时，整理任务重复做或丢结果 | 已改计划 | 锁定用例 `foundation:claude-sub-roundtrip`（结果不明再试、第 3 次挂起、同键读回、迟到结果丢弃、切换时在途不交出）；E2 中断注入演练（发出前后、业务写入前后、两个 worker 抢同一任务），回执记 `docs/stage0-report.md` | foundation | E2 | 未关闭 | |
 | RK-060 | direction-review CR-002 #6 | 每晚吞吐不够，深读和雷达积压追不上 | 已改计划 | F2 订阅真实核对记下每次调用耗时，按实测重算每晚容量；锁定用例 `foundation:claude-sub-status` 显示排队数和最老任务等待时间 | foundation | F2 | 未关闭 | |
 | RK-061 | direction-review CR-002 #7 | 订阅通道没从正常任务入口验过，只靠状态页的测试变绿 | 已改计划 | 锁定用例 `foundation:claude-sub-roundtrip`（运行器到订阅后端到测试库）；F2 订阅真实核对 | foundation | F2 | 未关闭 | |
-| RK-062 | direction-review CR-002 #8 | 额度用完后，Console 组织或订阅接着按量扣钱 | 已改计划 | D1 读回：Console 组织没有另买的额度、没开自动充值；claude.ai 的按量付费设置关着（接入清单新项，证据写进该项） | 你 | D3 | 未关闭 | |
+| RK-062 | direction-review CR-002 #8 | 额度用完后，Console 组织或订阅接着按量扣钱 | 已改计划 | D1 读回：Console 组织没有另买的额度、没开自动充值；claude.ai 的按量付费设置关着（接入清单新项，证据写进该项） | 你 | D3 | 已关闭 | 接入清单 claude-sub-account（2027-01-01 通过）：claude.ai 额外用量关着，Console 组织没另买额度、没开自动充值（你读回） |
 | RK-063 | direction-review CR-002 #9 | 有入口没进路由表，私自选通道或模型，预算归属不清 | 已改计划 | 路由表离线测试列全 1.17 节表里的全部路由名；E2 契约矩阵 0 缺口（`node .ai/bin/contract-matrix.mjs`）；W-09 交付回执里问答四个入口各一次 | foundation | E2 | 未关闭 | |
 | RK-064 | direction-review CR-002 #10 | 凭证到期、版本变化或停用后没人接手，订阅通道静默停摆 | 已改计划 | 离线测试：第 330 天起提醒、版本不一致即停用（合成样例 `cc-version-mismatch`）；锁定用例 `foundation:claude-sub-status` 显示签发日期和最近一次成功 | foundation | E2 | 未关闭 | |
 | RK-065 | plan-review CR-002 #01 | 订阅 Mock 用例要改部署配置才能跑，两个 PR、桌面和手机争同一份配置 | 已改计划 | 锁定用例 `foundation:claude-sub-roundtrip`（夹具按运行编号切订阅 Mock，并行两个运行再重跑一个，真实套接字连接数为零）；回执记 `docs/stage0-report.md` | foundation | E2 | 未关闭 | |
