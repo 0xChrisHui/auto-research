@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 // 附录 B.4。BASE_URL 有值时测那个部署，没有就自动起本机开发服务器；项目名 desktop、mobile 供验收登记使用。
+// 本机跑时读 .env.local，让测试进程和开发服务器用同一套夹具令牌；已经在环境里的变量不覆盖。
+if (!process.env.BASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
 const port = Number(process.env.PORT || 3000);
 const baseURL = process.env.BASE_URL || `http://127.0.0.1:${port}`;
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;

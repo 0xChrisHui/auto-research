@@ -203,6 +203,22 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
     required: "optional",
   },
   {
+    name: "PREVIEW_SCHEMA_MODE",
+    description: "预览 schema 槽位开关：slots 开启，缺省所有预览共用测试库",
+    sensitive: false,
+    reader: "数据库访问层、健康探针",
+    targets: ["preview"],
+    required: "optional",
+  },
+  {
+    name: "PREVIEW_SLOT_DATABASE_URL",
+    description: "开启槽位时预览用的 preview_web 池化连接串",
+    sensitive: true,
+    reader: "数据库访问层",
+    targets: ["preview"],
+    required: "optional",
+  },
+  {
     name: "PREVIEW_SCOPE_MARKER",
     description: "分支级变量隔离的标记，只给 manual-test",
     sensitive: false,
