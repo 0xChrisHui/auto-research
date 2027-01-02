@@ -55,7 +55,8 @@ jobs:
       infra: ${{ steps.types.outputs.infra }}
     services:
       postgres:
-        image: postgres:16.15
+        # 迁移要建向量列和三元组索引：演练库用带 pgvector 的镜像（计划 1.3，RK-015）。
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ['5432:5432']
@@ -84,6 +85,7 @@ jobs:
           LOCAL_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
         run: |
           psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f .github/scripts/local-roles.sql
+          psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION vector SCHEMA business_test" -c "CREATE EXTENSION pg_trgm SCHEMA business_test"
           node .github/scripts/migrate-schema.mjs local verified-releases.json expected.ts '' expected
           psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f .github/scripts/local-permissions.sql
           # The CLI runs a Docker image: pulled from ghcr.io (SUPABASE_INTERNAL_IMAGE_REGISTRY), not public.ecr.aws, whose anonymous data limit

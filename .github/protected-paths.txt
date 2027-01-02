@@ -49,3 +49,4 @@
 ^docs/waivers\.md$
 ^docs/tier\.md$
 ^docs/ops/authorizations\.md$
+^ops/claude-run/

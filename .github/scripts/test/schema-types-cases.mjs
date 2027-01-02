@@ -147,6 +147,23 @@ describe("仍然拒绝的列类型", () => {
   });
 });
 
+describe("生成列", () => {
+  test("Row 照常可读，Insert 与 Update 不可写（空与非空都一样）", async () => {
+    const { text, seen } = await generate([
+      column("chunks", "id", "uuid"),
+      column("chunks", "tsv", "tsvector", { is_generated: "ALWAYS" }),
+      column("chunks", "label", "text", { is_generated: "ALWAYS", is_nullable: "YES" }),
+    ]);
+    assert.equal(line(text, "Row", "tsv"), '"tsv": string;');
+    assert.equal(line(text, "Row", "label"), '"label": string | null;');
+    for (const shape of ["Insert", "Update"]) {
+      assert.equal(line(text, shape, "tsv"), '"tsv"?: never;');
+      assert.equal(line(text, shape, "label"), '"label"?: never;');
+    }
+    assert.match(seen[0].sql, /\bc\.is_generated\b/);
+  });
+});
+
 describe("没有数组列时输出不变", () => {
   test("与改动前的实现逐字相同（夹具字符串）", async () => {
     const { text } = await generate(scalarRows);
