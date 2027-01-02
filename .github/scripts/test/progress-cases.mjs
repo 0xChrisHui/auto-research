@@ -32,7 +32,7 @@ function fakeIo(o = {}) {
       const key = args.join(" ");
       if (key === "worktree list --porcelain") {
         if (o.noWorktrees) throw new Error("git failed");
-        return WT(o.branch ?? "stage-0");
+        return WT(o.branch ?? "stage-0") + (o.repairLog ? "\nworktree /srv/wt/run-2\nHEAD 4444444444444444444444444444444444444444\nbranch refs/heads/stage-0-f1438caf\n" : "");
       }
       if (key.startsWith("rev-parse -q --verify ")) {
         const ref = key.slice("rev-parse -q --verify ".length).replace("^{commit}", "");
@@ -44,7 +44,9 @@ function fakeIo(o = {}) {
         if (!refs.has("refs/remotes/origin/stage-0")) throw new Error("no ref");
         return (o.pushedSame ? "head" : "older") + "\n";
       }
+      if (key.startsWith("log ") && key.includes("..refs/heads/stage-0-")) return o.repairLog;
       if (key.startsWith("log ") && key.includes("..refs/heads/stage-0")) return o.stage0Log ?? STAGE0_LOG;
+      if (key === "status --porcelain" && cwd === "/srv/wt/run-2") return "";
       if (key.startsWith("log ")) return "ccc3333\x1f2026-12-28T10:40:00+00:00\x1fsearch：按关键字筛选\n";
       if (key === "status --porcelain" && cwd === "/srv/wt/run-1") return o.dirty ?? " M package.json\n?? db/seed.sql\n";
       throw new Error("unexpected git " + key);
@@ -282,4 +284,35 @@ test("PG-14 AI 已决定推迟到下一批（停因码 ai-deferred）的搁置�
   assert.deepEqual(h(rows(["ai-deferred"], [{ ref: "tail", kind: "module", cls: "pending" }])), { level: "done", text: "这一批能做的做完了：1 个板块 AI 已决定推迟到下一批（不用你回）" });
   assert.deepEqual(h(rows(["other", "ai-deferred"])), { level: "you", text: "有 1 个板块搁置，等你决定（另有 1 个 AI 已决定推迟到下一批）" });
   assert.notEqual(h(rows(["ai-deferred"], [{ ref: "busy", kind: "module", cls: "running" }])).level, "done", "还有在跑的，不算做完");
+});
+
+describe("驾驶舱里的地基返修（stage-0-<后缀>）", () => {
+  const REFS = ["refs/heads/stage-0", "refs/heads/stage-0-f1438caf", "refs/remotes/origin/main"];
+  const REPAIR_RUN = { ...RUN, id: "f1438caf", branch: "stage-0-f1438caf", startedAt: "2026-12-28T10:30:00Z" };
+  const REPAIR_LOG = "eee5555\x1f2026-12-28T10:50:00+00:00\x1f地基返修 2：补环境清单\n" + STAGE0_LOG;
+  test("PG-15 看返修分支的提交，不看停在旧提交上的 stage-0；不估完成时间、不进估算记录", async () => {
+    const io = fakeIo({ runs: [REPAIR_RUN], refs: REFS, repairLog: REPAIR_LOG, dirty: "", now: "2026-12-28T12:00:00.000Z", stage0Log: STAGE0_LOG });
+    const snap = await cloud(io);
+    assert.deepEqual(snap.branches.map((b) => b.branch), ["stage-0-f1438caf", "stage-0"]);
+    assert.equal(snap.foundation.lastActivityAt, "2026-12-28T10:50:00.000Z");
+    assert.deepEqual(snap.health, { level: "stuck", text: "疑似卡住：70 分钟没有新改动" });
+    const fresh = await cloud(fakeIo({ runs: [REPAIR_RUN], refs: REFS, repairLog: REPAIR_LOG, dirty: "" }));
+    assert.deepEqual(fresh.health, { level: "ok", text: "地基返修中 · 2 分钟前有改动" });
+    assert.equal(fresh.estimate, null);
+    assert.equal(fresh.line, "E1 地基 · 地基返修中 · 2 分钟前有改动");
+  });
+  test("PG-16 返修刚开跑、还没有新提交：从开跑时间算，不报卡住", async () => {
+    const io = fakeIo({ runs: [{ ...REPAIR_RUN, startedAt: "2026-12-28T11:58:00Z" }], refs: REFS, repairLog: STAGE0_LOG, dirty: "", now: "2026-12-28T12:00:00.000Z" });
+    const snap = await cloud(io);
+    assert.deepEqual(snap.health, { level: "ok", text: "地基返修中 · 2 分钟前有改动" });
+    assert.equal(io.appended.length, 0);
+  });
+  test("PG-17 返修跑完看返修分支；返修失败后又在 stage-0 上接着改，照旧认作驾驶舱外返修", async () => {
+    const done = await cloud(fakeIo({ runs: [{ ...REPAIR_RUN, status: "done", finishedAt: "2026-12-28T10:51:00Z" }], refs: REFS, repairLog: REPAIR_LOG, dirty: "" }));
+    assert.equal(done.health.text, "地基跑完了：草稿 PR 等你按 E2 验收");
+    const later = "fff6666\x1f2026-12-28T10:51:30+00:00\x1f地基返修：手工补一处\n" + STAGE0_LOG;
+    const outside = await cloud(fakeIo({ runs: [{ ...REPAIR_RUN, status: "failed", finishedAt: "2026-12-28T10:51:00Z" }], refs: REFS, repairLog: REPAIR_LOG, stage0Log: later, dirty: "" }));
+    assert.equal(outside.foundation.fix.count, 1);
+    assert.equal(outside.estimate.kind, "E1fix");
+  });
 });

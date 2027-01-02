@@ -23,7 +23,9 @@ import { DEFAULTS, parseLog, parseSegments, step as estimateStep } from "./estim
 
 export const SCHEMA = "progress/1";
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const TASK_BRANCH = /^(?:stage-0|(?:module|fix|report|smoke)\/[a-z0-9][a-z0-9-]*)$/;
+// stage-0-<后缀>：驾驶舱里的地基返修开的分支（delivery.sh 的 scope 只认这两种地基分支名）
+const TASK_BRANCH = /^(?:stage-0(?:-[A-Za-z0-9._-]{1,60})?|(?:module|fix|report|smoke)\/[a-z0-9][a-z0-9-]*)$/;
+const REPAIR_BRANCH = /^stage-0-[A-Za-z0-9._-]{1,60}$/;
 export const ACTIVE = new Set(["queued", "pending", "running", "waiting", "paused", "submitting"]);
 const WAITING = new Set(["waiting", "paused"]);
 const FAILED = /fail|error|cancel|blocked|abort/i;
@@ -63,6 +65,7 @@ export function runRow(run, nowMs) {
     task: clip(run?.task, 80),
     status: clip(run?.status, 20),
     step: stepOf(run),
+    branch: run?.branch ? clip(run.branch, 80) : null,
     startedAt: started === null ? null : new Date(started).toISOString(),
     minutes: started === null ? null : Math.max(0, Math.floor((nowMs - started) / 60000)),
     // Cezar 报 0 也当作没报：用量没意义时不显示
@@ -173,7 +176,7 @@ export function health({ work, batch, run, lastActivityAt, nowMs, segmentMin }) 
   }
   if (run && WAITING.has(run.status)) return { level: "waiting", text: "在等：额度或外部服务恢复后自动继续" };
   if (quietNow !== null && quietNow >= quietLimit) return { level: "stuck", text: "疑似卡住：" + quietNow + " 分钟没有新改动" };
-  return { level: "ok", text: "正常推进" + (quietNow === null ? "" : quietNow <= 1 ? " · 刚刚还在改" : " · " + quietNow + " 分钟前有改动") };
+  return { level: "ok", text: (work.repair ? "地基返修中" : "正常推进") + (quietNow === null ? "" : quietNow <= 1 ? " · 刚刚还在改" : " · " + quietNow + " 分钟前有改动") };
 }
 
 export function textLine(snap) {
@@ -269,6 +272,7 @@ export async function snapshot({ root, repo, executor, project = null, io, log =
   }
 
   // 2. git：任务分支、stage-0
+  const fRun = runs.find((r) => r.workflow === "foundation-delivery") ?? null;
   const has = (ref) => safe(() => (io.git(["rev-parse", "-q", "--verify", ref + "^{commit}"]), true), false);
   const hasIntegration = has("refs/remotes/origin/integration");
   const branches = [];
@@ -279,9 +283,11 @@ export async function snapshot({ root, repo, executor, project = null, io, log =
     return { sha: clip(sha, 12), at: isTime(at) ? new Date(at).toISOString() : null, subject: clip(subject) };
   });
   const pathOf = new Map();
-  for (const { path, branch } of (wts ?? []).slice(0, 8)) {
+  // 当前地基运行的分支排在最前，工作树多了也不会被下面的条数上限挤掉
+  const ordered = [...(wts ?? [])].sort((a, b) => Number(b.branch === fRun?.branch) - Number(a.branch === fRun?.branch));
+  for (const { path, branch } of ordered.slice(0, 8)) {
     pathOf.set(branch, path);
-    const base = branch === "stage-0" || !hasIntegration ? "refs/remotes/origin/main" : "refs/remotes/origin/integration";
+    const base = branch === "stage-0" || REPAIR_BRANCH.test(branch) || !hasIntegration ? "refs/remotes/origin/main" : "refs/remotes/origin/integration";
     const row = { branch, base: base.replace("refs/remotes/", ""), commits: [], changed: 0, untracked: 0, lastChangeAt: null };
     try {
       row.commits = logOf(base + "..refs/heads/" + branch).slice(0, 20);
@@ -300,17 +306,22 @@ export async function snapshot({ root, repo, executor, project = null, io, log =
   // 3. 地基
   const plan = safe(() => io.read(join(repo, "docs", "plan.md")), "");
   const names = planSegments(plan);
-  const stage0 = has("refs/heads/stage-0");
-  const fCommits = stage0 ? safe(() => logOf("refs/remotes/origin/main..refs/heads/stage-0"), []) : [];
+  // 驾驶舱里的返修在 stage-0-<后缀> 上做，本地 stage-0 停在第一次交付时的旧提交上。运行没结束就看它的分支；
+  // 结束之后看最近动过的那个（之后也可能有人在 stage-0 上接着返修）。
+  const repair = fRun?.branch && REPAIR_BRANCH.test(fRun.branch) && has("refs/heads/" + fRun.branch) ? fRun.branch : null;
+  const touched = (b) => [safe(() => logOf("refs/remotes/origin/main..refs/heads/" + b), [])[0]?.at, branches.find((r) => r.branch === b)?.lastChangeAt]
+    .filter(isTime).sort().pop() ?? "";
+  const fBranch = repair && (ACTIVE.has(fRun.status) || touched(repair) >= touched("stage-0")) ? repair : "stage-0";
+  const stage0 = has("refs/heads/" + fBranch);
+  const fCommits = stage0 ? safe(() => logOf("refs/remotes/origin/main..refs/heads/" + fBranch), []) : [];
   const parsed = parseSegments([...fCommits].reverse());
   const totalSource = parsed.total ? "commits" : names.length ? "plan" : "default";
   const segments = {
     total: Math.max(parsed.total ?? (names.length || 5), parsed.done.length ? Math.max(...parsed.done.map((d) => d.n)) : 0),
     totalSource, done: parsed.done, names,
   };
-  const fRun = runs.find((r) => r.workflow === "foundation-delivery") ?? null;
-  const s0Row = branches.find((b) => b.branch === "stage-0") ?? null;
-  const pushed = stage0 && safe(() => io.git(["rev-parse", "refs/heads/stage-0"]).trim() === io.git(["rev-parse", "refs/remotes/origin/stage-0"]).trim(), false);
+  const s0Row = branches.find((b) => b.branch === fBranch) ?? null;
+  const pushed = stage0 && safe(() => io.git(["rev-parse", "refs/heads/" + fBranch]).trim() === io.git(["rev-parse", "refs/remotes/origin/stage-0"]).trim(), false);
   let fPhase = "implement";
   let fStep = null;
   let fFinished = null;
@@ -343,7 +354,7 @@ export async function snapshot({ root, repo, executor, project = null, io, log =
     const after = fCommits.filter((c) => isTime(c.at) && Date.parse(c.at) > endMs);
     const dirtyAfter = Boolean(s0Row && s0Row.changed + s0Row.untracked > 0 && isTime(s0Row.lastChangeAt) && Date.parse(s0Row.lastChangeAt) > endMs);
     if (after.length > 0 || dirtyAfter) {
-      const tree = pathOf.get("stage-0");
+      const tree = pathOf.get(fBranch);
       const state = tree ? safe(() => JSON.parse(io.read(join(tree, "local", "foundation-fix", "state.json")))) : null;
       const trail = Array.isArray(state?.trail) ? state.trail : [];
       const last = typeof trail[trail.length - 1]?.node === "string" ? trail[trail.length - 1].node : null;
@@ -360,7 +371,9 @@ export async function snapshot({ root, repo, executor, project = null, io, log =
     }
   }
   const lastCommitAt = parsed.done.length ? parsed.done.map((d) => d.at).filter(isTime).sort().pop() ?? null : fCommits[0]?.at ?? null;
-  const lastActivityAt = fix ? fix.lastActivityAt : [lastCommitAt, s0Row?.lastChangeAt].filter(isTime).sort().pop() ?? null;
+  // 返修的提交说明不是"地基 N/M"，所以还要看最新提交；运行刚开始、还没改东西时从开跑时间算起
+  const lastActivityAt = fix ? fix.lastActivityAt
+    : [lastCommitAt, fCommits[0]?.at, s0Row?.lastChangeAt, fActive ? fRun?.startedAt : null].filter(isTime).sort().pop() ?? null;
   const foundation = (stage0 || fRun) ? {
     segments, run: fRun, phase: fPhase, step: fStep, active: fActive, finished: fFinished, pushed, lastActivityAt, fix,
     next: FOUNDATION_PATH.slice(Math.max(0, FOUNDATION_PATH.indexOf(fPhase === "tail" ? (FOUNDATION_PATH.includes(fStep) ? fStep : "review") : "implement"))),
@@ -400,7 +413,7 @@ export async function snapshot({ root, repo, executor, project = null, io, log =
     const firstSha = fCommits[fCommits.length - 1]?.sha ?? "local";
     work = {
       // 本地版没有运行记录：开始时间按第一次提交往前推一段（第一段是在那次提交之前写的）；还没有提交就按现在
-      kind: "E1", id: "E1:" + (fRun?.id ?? firstSha),
+      kind: "E1", id: "E1:" + (fRun?.id ?? firstSha), repair: fBranch !== "stage-0",
       startedAt: fRun?.startedAt ?? (fCommits.length && isTime(fCommits[fCommits.length - 1].at)
         ? new Date(Date.parse(fCommits[fCommits.length - 1].at) - DEFAULTS.E1.segmentMin * 60000).toISOString() : now),
       segments, phase: fPhase, step: fStep, finished: foundation.finished,
@@ -414,7 +427,8 @@ export async function snapshot({ root, repo, executor, project = null, io, log =
       kind: "E1fix", id: work.id, startedAt: work.startedAt, logged: false, logNote: "fix-not-estimated", initial: null,
       live: { elapsedMin: elapsed, activeMin: elapsed, waitingMin: 0, fraction: null, p50At: null, p80At: null }, history: null, overdue: false, fixCommits: work.commits,
     };
-  } else if (work) {
+  } else if (work && !work.repair) {
+    // 返修不估完成时间、不进估算记录（和驾驶舱外返修一样：没有分段可估）
     const logFile = executor === "cloud"
       ? (name ? join(io.home, "cezar-state", name, "estimates.jsonl") : null)
       : join(root, "local", "estimates", "estimates.jsonl");
