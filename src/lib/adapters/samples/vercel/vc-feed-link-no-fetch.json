@@ -1,0 +1,18 @@
+{
+  "case": "vc-feed-link-no-fetch",
+  "row": "VC-05",
+  "kind": "反例",
+  "expect": "拒绝在 Vercel 函数里抓网页：投喂链接只写 fetch_requests",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "request": {
+      "method": "POST",
+      "path": "/api/ingest",
+      "body": {
+        "type": "link",
+        "url": "https://example.com/a"
+      }
+    },
+    "expected_outbound_requests": 0
+  }
+}

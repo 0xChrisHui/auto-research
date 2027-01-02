@@ -1,0 +1,17 @@
+{
+  "case": "xs-handles-at-sign",
+  "row": "XS-05",
+  "kind": "正例",
+  "expect": "接受：发送前去掉 @",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "configured_handles": [
+      "@user_0001",
+      "user_0002"
+    ],
+    "expected_sent": [
+      "user_0001",
+      "user_0002"
+    ]
+  }
+}

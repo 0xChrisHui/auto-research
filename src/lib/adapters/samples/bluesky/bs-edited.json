@@ -1,0 +1,14 @@
+{
+  "case": "bs-edited",
+  "row": "BS-04",
+  "kind": "正例",
+  "expect": "接受：有 editedAt 时记\"已编辑\"",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "uri": "at://did:plc:example0001/app.bsky.feed.post/rkey0004",
+    "record": {
+      "text": "合成"
+    },
+    "editedAt": "2026-12-26T02:00:00Z"
+  }
+}

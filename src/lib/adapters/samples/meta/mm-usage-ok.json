@@ -1,0 +1,17 @@
+{
+  "case": "mm-usage-ok",
+  "row": "MM-05",
+  "kind": "正例",
+  "expect": "接受：推理 token 算进输出",
+  "test": "lab · 适配器解析",
+  "input": {
+    "usage": {
+      "prompt_tokens": 900,
+      "completion_tokens": 300,
+      "total_tokens": 1200,
+      "completion_tokens_details": {
+        "reasoning_tokens": 200
+      }
+    }
+  }
+}

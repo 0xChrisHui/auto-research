@@ -1,0 +1,10 @@
+{
+  "case": "atom-entry",
+  "row": "RSS-02",
+  "kind": "正例",
+  "expect": "接受：按根元素 feed 走 Atom，用 id 去重",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:example:feed0001</id><title>合成</title><updated>2026-12-26T00:00:00Z</updated><entry><id>urn:example:entry0001</id><title>合成标题</title><updated>2026-12-26T00:00:00Z</updated><link rel=\"alternate\" href=\"https://example.com/d\"/></entry></feed>"
+  }
+}

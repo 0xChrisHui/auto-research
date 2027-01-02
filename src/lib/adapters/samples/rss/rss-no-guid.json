@@ -1,0 +1,16 @@
+{
+  "case": "rss-no-guid",
+  "row": "RSS-01",
+  "kind": "正例",
+  "expect": "接受：没有 guid 用 link 去重",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "item": {
+      "title": "合成标题",
+      "link": "https://example.com/a",
+      "pubDate": "Sun, 20 Dec 2026 08:00:00 GMT"
+    }
+  },
+  "old_parser": "只按 guid 去重，guid 缺失时全部判为同一条或抛错",
+  "fixed": "依次用 guid、link、标题加日期的指纹"
+}

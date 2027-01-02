@@ -1,0 +1,16 @@
+{
+  "case": "xs-key-permissions",
+  "row": "XS-01",
+  "kind": "正例",
+  "expect": "接受：key 只开 responses 接口和所用模型，入口写死",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "console": {
+      "api_key_acls": [
+        "api-key:endpoint:/v1/responses",
+        "api-key:model:grok-4.7"
+      ],
+      "config_base_url": "https://api.grok.com/v1"
+    }
+  }
+}

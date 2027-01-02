@@ -1,0 +1,14 @@
+{
+  "case": "np-session-set",
+  "row": "NP-01",
+  "kind": "反例",
+  "expect": "拒绝：应用代码在池化连接上用会话级 SET 或会话级 advisory lock",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "sql": [
+      "SET search_path TO business_test",
+      "SELECT pg_advisory_lock(1)"
+    ],
+    "connection": "pooled"
+  }
+}

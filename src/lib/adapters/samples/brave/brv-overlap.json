@@ -1,0 +1,18 @@
+{
+  "case": "brv-overlap",
+  "row": "BRV-03",
+  "kind": "正例",
+  "expect": "接受：两页重叠的 URL 按规范化后去重",
+  "test": "collect · 适配器解析",
+  "input": {
+    "page_0": [
+      "https://example.com/a",
+      "https://example.com/b"
+    ],
+    "page_1": [
+      "https://example.com/b/",
+      "https://example.com/c"
+    ],
+    "expected_unique": 3
+  }
+}

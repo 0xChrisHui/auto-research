@@ -1,0 +1,12 @@
+{
+  "case": "vo-model-ok",
+  "row": "VO-07",
+  "kind": "正例",
+  "expect": "接受：两个模型名照用",
+  "test": "library · 适配器解析",
+  "input": {
+    "embed_model": "voyage-4",
+    "rerank_model": "rerank-3-lite",
+    "status": 200
+  }
+}

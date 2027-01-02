@@ -1,0 +1,16 @@
+{
+  "case": "vc-bypass-header",
+  "row": "VC-07",
+  "kind": "正例",
+  "expect": "接受：放行密钥只走请求头",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "request": {
+      "url": "https://preview-0001.example.com/",
+      "headers": {
+        "x-vercel-protection-bypass": "<合成放行值>"
+      }
+    },
+    "expected_status": 200
+  }
+}

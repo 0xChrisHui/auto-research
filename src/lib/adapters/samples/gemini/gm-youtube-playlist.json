@@ -1,0 +1,10 @@
+{
+  "case": "gm-youtube-playlist",
+  "row": "GM-02",
+  "kind": "反例",
+  "expect": "拒绝发送：不是单个视频的链接",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "input_url": "https://www.youtube.com/playlist?list=PLexample0001"
+  }
+}

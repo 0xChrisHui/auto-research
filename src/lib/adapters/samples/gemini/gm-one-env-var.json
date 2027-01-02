@@ -1,0 +1,12 @@
+{
+  "case": "gm-one-env-var",
+  "row": "GM-01",
+  "kind": "正例",
+  "expect": "接受：只设一个变量，代码显式传 key",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "env_names_present": [
+      "GEMINI_API_KEY"
+    ]
+  }
+}

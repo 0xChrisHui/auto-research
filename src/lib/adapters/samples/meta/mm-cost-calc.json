@@ -1,0 +1,19 @@
+{
+  "case": "mm-cost-calc",
+  "row": "MM-07",
+  "kind": "正例",
+  "expect": "接受：缓存 40 + 输入 5600 + 输出 3500 = 9140 微美元（假定 prompt_tokens 含缓存部分）",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "usage": {
+      "prompt_tokens": 100000,
+      "completion_tokens": 10000,
+      "prompt_tokens_details": {
+        "cached_tokens": 20000
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 6000
+      }
+    }
+  }
+}

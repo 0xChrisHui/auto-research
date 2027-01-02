@@ -1,0 +1,17 @@
+{
+  "case": "cl-pricing-haiku-batch",
+  "row": "CL-07",
+  "kind": "正例",
+  "expect": "接受：4500 微美元（输入 8000 + 输出 1000 微美元，批量五折）",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "model": "claude-haiku-5-5",
+    "batch": true,
+    "usage": {
+      "input_tokens": 80000,
+      "output_tokens": 2000,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0
+    }
+  }
+}

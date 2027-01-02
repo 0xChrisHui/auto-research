@@ -1,0 +1,20 @@
+{
+  "case": "xs-tool-type-400",
+  "row": "XS-04",
+  "kind": "降级例",
+  "expect": "降级：本轮不搜 X，只走 Bluesky 和搜索服务里的 X 帖子，记运行记录",
+  "test": "feeds · Mock 响应",
+  "input": {
+    "status": 400,
+    "body": {
+      "error": {
+        "message": "合成：Only function and web_search tools are supported",
+        "code": "invalid_tool",
+        "param": "tools",
+        "type": "invalid_request_error"
+      }
+    }
+  },
+  "old_parser": "把这个 400 当可重试错误连发三次",
+  "fixed": "识别为工具类型被拒，本轮降级，不重试"
+}

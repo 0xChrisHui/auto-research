@@ -1,0 +1,11 @@
+{
+  "case": "na-jwt-self-verify",
+  "row": "NA-06",
+  "kind": "反例",
+  "expect": "拒绝：不自己写 JWT 校验",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "code_path": "verify access_token with JWKS",
+    "jwks_url": null
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "case": "oa-sync-filter-403",
+  "row": "OA-05",
+  "kind": "反例",
+  "expect": "拒绝：同步过滤器要付费套餐，不重试",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 403,
+    "body": {
+      "error": "Forbidden",
+      "message": "Plan upgrade required"
+    }
+  },
+  "old_parser": "照 2026-11 之前的 429 当限速重试",
+  "fixed": "403 Plan upgrade required 不重试，改用 from_publication_date"
+}

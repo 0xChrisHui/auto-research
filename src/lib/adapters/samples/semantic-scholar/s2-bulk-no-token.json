@@ -1,0 +1,13 @@
+{
+  "case": "s2-bulk-no-token",
+  "row": "S2-04",
+  "kind": "正例",
+  "expect": "接受：没有 token 就结束",
+  "test": "sources · 适配器解析",
+  "input": {
+    "total": 800,
+    "data": []
+  },
+  "old_parser": "照官方教程示例写反的判断（没有 token 时去取 token）陷入错误分支",
+  "fixed": "\"token\" in response 才继续"
+}

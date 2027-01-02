@@ -1,0 +1,17 @@
+{
+  "case": "oa-cost-alt-name",
+  "row": "OA-02",
+  "kind": "正例",
+  "expect": "接受：字段名是 meta.cost 也读",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "meta": {
+      "count": 10,
+      "per_page": 25,
+      "cost": 0.0001
+    },
+    "results": []
+  },
+  "old_parser": "只读 meta.cost_usd 得到 undefined，记成 0",
+  "fixed": "两个字段名都读，得 0.0001 美元（100 微美元）"
+}

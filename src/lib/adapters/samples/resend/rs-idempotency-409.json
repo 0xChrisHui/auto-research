@@ -1,0 +1,15 @@
+{
+  "case": "rs-idempotency-409",
+  "row": "RS-04",
+  "kind": "反例",
+  "expect": "拒绝重发：同一个键配不同 body",
+  "test": "radar · Mock 响应",
+  "input": {
+    "status": 409,
+    "body": {
+      "statusCode": 409,
+      "name": "invalid_idempotent_request",
+      "message": "合成"
+    }
+  }
+}

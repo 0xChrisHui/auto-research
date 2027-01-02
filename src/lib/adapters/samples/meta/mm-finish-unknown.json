@@ -1,0 +1,19 @@
+{
+  "case": "mm-finish-unknown",
+  "row": "MM-04",
+  "kind": "降级例",
+  "expect": "降级：未知 finish_reason 记为失败",
+  "test": "lab · 适配器解析",
+  "input": {
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "合成"
+        },
+        "finish_reason": "future_reason_0001"
+      }
+    ]
+  }
+}

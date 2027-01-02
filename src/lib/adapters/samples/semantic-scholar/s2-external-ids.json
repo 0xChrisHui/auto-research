@@ -1,0 +1,14 @@
+{
+  "case": "s2-external-ids",
+  "row": "S2-05",
+  "kind": "正例",
+  "expect": "接受：用 externalIds 的 DOI、ArXiv 与 OpenAlex、arXiv 去重",
+  "test": "sources · 适配器解析",
+  "input": {
+    "paperId": "0000000000000000000000000000000000000004",
+    "externalIds": {
+      "DOI": "10.1234/example.0001",
+      "ArXiv": "2612.00001"
+    }
+  }
+}

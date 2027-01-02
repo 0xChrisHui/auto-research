@@ -1,0 +1,18 @@
+{
+  "case": "bs-no-display-name",
+  "row": "BS-04",
+  "kind": "正例",
+  "expect": "接受：displayName 可缺",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "author": {
+      "did": "did:plc:example0003",
+      "handle": "user0003.example.com"
+    },
+    "record": {
+      "text": "合成"
+    }
+  },
+  "old_parser": "要求 author.displayName 必有，整条校验失败",
+  "fixed": "displayName 缺失时显示 handle"
+}

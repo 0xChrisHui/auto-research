@@ -1,0 +1,12 @@
+{
+  "case": "rs-72h-not-verified",
+  "row": "RS-03",
+  "kind": "降级例",
+  "expect": "降级：72 小时没通过，继续用测试模式或只在工作台告警",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "domain": "mail.example.com",
+    "status": "pending",
+    "hours_since_added": 73
+  }
+}

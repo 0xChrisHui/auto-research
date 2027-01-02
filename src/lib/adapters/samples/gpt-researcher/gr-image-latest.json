@@ -1,0 +1,10 @@
+{
+  "case": "gr-image-latest",
+  "row": "GR-01",
+  "kind": "反例",
+  "expect": "拒绝：用 latest 或 main",
+  "test": "lab · 适配器解析",
+  "input": {
+    "image": "ghcr.io/assafelovic/gpt-researcher:latest"
+  }
+}

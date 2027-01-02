@@ -1,0 +1,18 @@
+{
+  "case": "jna-429-retry-after",
+  "row": "JNA-05",
+  "kind": "正例",
+  "expect": "接受：按 body 的 retryAfter 5 秒退避，最多 3 次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 429,
+    "body": {
+      "code": 429,
+      "status": 42903,
+      "name": "RateLimitTriggeredError",
+      "retryAfter": 5,
+      "retryAfterDate": "2026-12-26T10:00:05Z",
+      "message": "合成"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "case": "cl-credit-low-402",
+  "row": "CL-14",
+  "kind": "反例",
+  "expect": "拒绝：同样识别为额度不足，停调用，等下个周期小调用探测",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 402,
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "billing_error",
+        "message": "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."
+      },
+      "request_id": "req_0014"
+    }
+  },
+  "old_parser": "把 402 当付款信息问题只提醒、不停调用",
+  "fixed": "按 message 识别额度不足，400、402 都停用且不重试"
+}

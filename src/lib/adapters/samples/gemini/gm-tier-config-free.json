@@ -1,0 +1,12 @@
+{
+  "case": "gm-tier-config-free",
+  "row": "GM-16",
+  "kind": "正例",
+  "expect": "接受：按配置用免费档；代码不判断所在地",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "config": {
+      "gemini_tier": "free"
+    }
+  }
+}

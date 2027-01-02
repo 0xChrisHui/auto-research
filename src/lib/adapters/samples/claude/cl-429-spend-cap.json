@@ -1,0 +1,24 @@
+{
+  "case": "cl-429-spend-cap",
+  "row": "CL-12",
+  "kind": "反例",
+  "expect": "拒绝重试：本月停 Claude 调用，提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {},
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "rate_limit_error",
+        "message": "合成：档位月度封顶",
+        "details": {
+          "error_code": "enforced_spend_limit_reached"
+        }
+      },
+      "request_id": "req_0010"
+    }
+  },
+  "old_parser": "所有 429 一律按退避重试的旧逻辑会白白重试到下月",
+  "fixed": "error_code 为 enforced_spend_limit_reached 且没有 retry-after：不重试，本月停用"
+}

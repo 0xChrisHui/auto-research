@@ -1,0 +1,16 @@
+{
+  "case": "na-signup-disabled-readback",
+  "row": "NA-02",
+  "kind": "正例",
+  "expect": "接受：读回 true 且新邮箱实际注册失败，才算关了",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "config_readback": {
+      "disable_sign_up": true
+    },
+    "signup_attempt": {
+      "email": "new_0001@example.com",
+      "status": 403
+    }
+  }
+}

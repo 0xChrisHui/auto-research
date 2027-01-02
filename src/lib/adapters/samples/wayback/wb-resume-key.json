@@ -1,0 +1,25 @@
+{
+  "case": "wb-resume-key",
+  "row": "WB-02",
+  "kind": "正例",
+  "expect": "接受：识别末尾的空数组分隔行和 resumeKey 行，不当数据",
+  "test": "sources · 适配器解析",
+  "input": [
+    [
+      "urlkey",
+      "timestamp",
+      "original"
+    ],
+    [
+      "com,example)/a",
+      "20261220080000",
+      "https://example.com/a"
+    ],
+    [],
+    [
+      "com%2Cexample%29%2Fa+20261220080000"
+    ]
+  ],
+  "old_parser": "把空数组和 resumeKey 行当数据行，按列取值抛错",
+  "fixed": "遇到 [] 后的那一行当 resumeKey，下次带 resumeKey= 续查"
+}

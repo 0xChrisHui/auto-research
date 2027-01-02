@@ -1,0 +1,19 @@
+{
+  "case": "gm-failed-precondition",
+  "row": "GM-12",
+  "kind": "反例",
+  "expect": "拒绝：停用 Gemini 能力并提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "合成：免费档在你的地区不可用，请开计费",
+        "status": "FAILED_PRECONDITION"
+      }
+    }
+  },
+  "old_parser": "把所有 400 当这条视频的问题，只降级这一条，第二天照样发",
+  "fixed": "按 status=FAILED_PRECONDITION 停用整个能力"
+}

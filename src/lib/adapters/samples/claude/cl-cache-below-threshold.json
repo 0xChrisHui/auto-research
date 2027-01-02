@@ -1,0 +1,21 @@
+{
+  "case": "cl-cache-below-threshold",
+  "row": "CL-16",
+  "kind": "正例",
+  "expect": "接受：不够 512 token 不缓存，两个缓存字段为 0，不报错",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "request": {
+      "system_tokens": 400,
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    },
+    "usage": {
+      "input_tokens": 450,
+      "output_tokens": 80,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0
+    }
+  }
+}

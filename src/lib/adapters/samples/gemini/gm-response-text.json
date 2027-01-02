@@ -1,0 +1,30 @@
+{
+  "case": "gm-response-text",
+  "row": "GM-10",
+  "kind": "正例",
+  "expect": "接受：正文取 text，用量齐全",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "合成正文"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 5236,
+      "candidatesTokenCount": 104,
+      "thoughtsTokenCount": 620,
+      "totalTokenCount": 5960
+    },
+    "modelVersion": "gemini-helium",
+    "responseId": "resp_0001"
+  }
+}

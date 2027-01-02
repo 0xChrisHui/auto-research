@@ -1,0 +1,18 @@
+{
+  "case": "cl-key-expired",
+  "row": "CL-01",
+  "kind": "反例",
+  "expect": "拒绝：停用这项能力，提醒你换密钥后点恢复（plan 1.9）",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 401,
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "authentication_error",
+        "message": "合成：密钥已过期"
+      },
+      "request_id": "req_0003"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "case": "vc-timeout-504",
+  "row": "VC-03",
+  "kind": "降级例",
+  "expect": "降级：导出超时，返回\"导出太大\"并记一条失败",
+  "test": "library · Mock 响应",
+  "input": {
+    "status": 504,
+    "headers": {
+      "x-vercel-error": "FUNCTION_INVOCATION_TIMEOUT"
+    }
+  }
+}

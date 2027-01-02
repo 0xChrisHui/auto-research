@@ -1,0 +1,13 @@
+{
+  "case": "gha-api-version-header",
+  "row": "GHA-05",
+  "kind": "正例",
+  "expect": "接受：显式发 2026-03-10",
+  "test": "sources · 适配器解析",
+  "input": {
+    "request_headers": {
+      "X-GitHub-Api-Version": "2026-03-10",
+      "Accept": "application/vnd.github.star+json"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "case": "gr-report-not-found",
+  "row": "GR-03",
+  "kind": "反例",
+  "expect": "拒绝：这场实验记\"失败：没有报告\"",
+  "test": "lab · 适配器解析",
+  "input": {
+    "status": 200,
+    "body": {
+      "message": "Report not found."
+    }
+  },
+  "old_parser": "只看状态码 200 就记完成",
+  "fixed": "200 但没有字符串 report，记失败"
+}

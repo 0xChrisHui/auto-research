@@ -1,0 +1,15 @@
+{
+  "case": "rs-send-id-not-string",
+  "row": "RS-04",
+  "kind": "反例",
+  "expect": "拒绝：data.id 不是字符串，不算发出",
+  "test": "radar · 适配器解析",
+  "input": {
+    "response": {
+      "data": {
+        "id": 12345
+      },
+      "error": null
+    }
+  }
+}

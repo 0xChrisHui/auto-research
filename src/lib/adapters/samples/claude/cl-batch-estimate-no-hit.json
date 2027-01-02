@@ -1,0 +1,18 @@
+{
+  "case": "cl-batch-estimate-no-hit",
+  "row": "CL-16",
+  "kind": "正例",
+  "expect": "接受：估算按全部不命中（上限），结算按实际命中",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "estimate": {
+      "input_tokens": 50000,
+      "assume_cache_hit": false
+    },
+    "actual_usage": {
+      "input_tokens": 5000,
+      "cache_read_input_tokens": 45000,
+      "output_tokens": 1000
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "case": "np-pooled-url",
+  "row": "NP-01",
+  "kind": "正例",
+  "expect": "接受：应用用池化串",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "DATABASE_URL": "postgresql://test_web:<合成密码>@ep-example-0001-pooler.us-east-2.aws.neon.tech/neondb?sslmode=verify-full"
+  }
+}

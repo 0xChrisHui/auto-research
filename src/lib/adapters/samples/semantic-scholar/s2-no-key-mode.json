@@ -1,0 +1,21 @@
+{
+  "case": "s2-no-key-mode",
+  "row": "S2-01",
+  "kind": "正例",
+  "expect": "接受：key 到之前无 key 低频调用",
+  "test": "sources · 适配器解析",
+  "input": {
+    "request_headers": {},
+    "status": 200,
+    "body": {
+      "total": 1,
+      "offset": 0,
+      "data": [
+        {
+          "paperId": "0000000000000000000000000000000000000001",
+          "title": "合成标题"
+        }
+      ]
+    }
+  }
+}

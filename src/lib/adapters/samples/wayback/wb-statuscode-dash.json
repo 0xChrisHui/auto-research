@@ -1,0 +1,29 @@
+{
+  "case": "wb-statuscode-dash",
+  "row": "WB-01",
+  "kind": "正例",
+  "expect": "接受：statuscode 当字符串，非数字值不报错",
+  "test": "sources · 适配器解析",
+  "input": [
+    [
+      "urlkey",
+      "timestamp",
+      "original",
+      "mimetype",
+      "statuscode",
+      "digest",
+      "length"
+    ],
+    [
+      "com,example)/b",
+      "20261220080000",
+      "https://example.com/b",
+      "warc/revisit",
+      "-",
+      "DIGEST0002",
+      "500"
+    ]
+  ],
+  "old_parser": "把 statuscode 转成 Number 得到 NaN 并报错",
+  "fixed": "按字符串存，\"-\" 原样保留"
+}

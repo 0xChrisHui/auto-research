@@ -1,0 +1,17 @@
+{
+  "case": "gm-402",
+  "row": "GM-12",
+  "kind": "反例",
+  "expect": "拒绝重试：这条视频只收标题和简介",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 402,
+    "body": {
+      "error": {
+        "code": 402,
+        "message": "合成：预付余额用完",
+        "status": "FAILED_PRECONDITION"
+      }
+    }
+  }
+}

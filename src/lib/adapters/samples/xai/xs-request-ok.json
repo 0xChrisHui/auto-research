@@ -1,0 +1,23 @@
+{
+  "case": "xs-request-ok",
+  "row": "XS-03",
+  "kind": "正例",
+  "expect": "接受：Responses 加 x_search，显式小 max_turns",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "model": "grok-4.7",
+    "input": "合成问题",
+    "tools": [
+      {
+        "type": "x_search",
+        "allowed_x_handles": [
+          "user_0001",
+          "user_0002"
+        ],
+        "from_date": "2026-12-24",
+        "to_date": "2026-12-26"
+      }
+    ],
+    "max_turns": 2
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "case": "mm-usage-missing",
+  "row": "MM-05",
+  "kind": "反例",
+  "expect": "拒绝按实际结算：按预留额记账，记\"用量异常\"",
+  "test": "lab · 适配器解析",
+  "input": {
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "合成"
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  }
+}

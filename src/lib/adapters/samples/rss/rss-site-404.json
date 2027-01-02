@@ -1,0 +1,11 @@
+{
+  "case": "rss-site-404",
+  "row": "RSS-04",
+  "kind": "反例",
+  "expect": "拒绝自动改抓网页：feed 404 本轮记失败",
+  "test": "feeds · Mock 响应",
+  "input": {
+    "status": 404,
+    "url": "https://example.com/feed"
+  }
+}

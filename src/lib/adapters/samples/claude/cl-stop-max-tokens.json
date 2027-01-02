@@ -1,0 +1,22 @@
+{
+  "case": "cl-stop-max-tokens",
+  "row": "CL-04",
+  "kind": "降级例",
+  "expect": "降级：不存半截结果，标\"未完成\"，下轮加大上限或切段",
+  "test": "assess · 适配器解析",
+  "input": {
+    "custom_id": "item_0002",
+    "result": {
+      "type": "succeeded",
+      "message": {
+        "stop_reason": "max_tokens",
+        "content": [
+          {
+            "type": "text",
+            "text": "合成半截"
+          }
+        ]
+      }
+    }
+  }
+}

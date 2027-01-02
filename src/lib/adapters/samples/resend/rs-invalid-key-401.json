@@ -1,0 +1,15 @@
+{
+  "case": "rs-invalid-key-401",
+  "row": "RS-06",
+  "kind": "反例",
+  "expect": "拒绝重试：提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 401,
+    "body": {
+      "statusCode": 401,
+      "name": "validation_error",
+      "message": "合成：API key is invalid"
+    }
+  }
+}

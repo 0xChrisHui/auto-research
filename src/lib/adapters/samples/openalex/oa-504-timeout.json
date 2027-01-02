@@ -1,0 +1,15 @@
+{
+  "case": "oa-504-timeout",
+  "row": "OA-04",
+  "kind": "降级例",
+  "expect": "降级：query_timeout 缩小查询，不原样重试",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 504,
+    "body": {
+      "error": "Gateway Timeout",
+      "message": "合成",
+      "reason": "query_timeout"
+    }
+  }
+}

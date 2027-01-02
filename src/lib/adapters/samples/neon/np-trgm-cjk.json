@@ -1,0 +1,14 @@
+{
+  "case": "np-trgm-cjk",
+  "row": "NP-07",
+  "kind": "正例",
+  "expect": "接受：中日韩关键词检索用 pg_trgm",
+  "test": "library · 适配器解析",
+  "input": {
+    "sql": "select show_trgm('前端审美')",
+    "result": [
+      "合成三元组1",
+      "合成三元组2"
+    ]
+  }
+}

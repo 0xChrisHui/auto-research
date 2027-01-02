@@ -1,0 +1,19 @@
+{
+  "case": "exa-two-teams-assumption",
+  "row": "EXA-07",
+  "kind": "反例",
+  "expect": "拒绝假定两个团队各有每月 10 美元",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "teams": [
+      {
+        "name": "team_0001",
+        "monthly_credit_usd": 10
+      },
+      {
+        "name": "team_0002",
+        "monthly_credit_usd": 10
+      }
+    ]
+  }
+}

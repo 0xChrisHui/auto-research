@@ -1,0 +1,11 @@
+{
+  "case": "cc-stdin-too-large",
+  "row": "CC-15",
+  "kind": "反例",
+  "expect": "拒绝发送：正文超过应用设的上限，先切段",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "stdin_bytes": 12000000,
+    "limit_bytes": 2000000
+  }
+}

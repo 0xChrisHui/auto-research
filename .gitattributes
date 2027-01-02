@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# 机器生成的测试数据（生成脚本见 scripts/gen-samples.mjs），审查只审脚本、抽查几份
+src/lib/adapters/samples/** linguist-generated

@@ -1,0 +1,13 @@
+{
+  "case": "s2-attribution",
+  "row": "S2-06",
+  "kind": "正例",
+  "expect": "接受：出处标明来源 Semantic Scholar，导出保留来源字段",
+  "test": "sources · 适配器解析；library 导出复用",
+  "input": {
+    "item": {
+      "source": "Semantic Scholar",
+      "paperId": "0000000000000000000000000000000000000005"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "case": "rs-429-rate",
+  "row": "RS-07",
+  "kind": "正例",
+  "expect": "接受：按 retry-after 1 秒退避，最多 3 次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {
+      "retry-after": "1",
+      "ratelimit-remaining": "0"
+    },
+    "body": {
+      "statusCode": 429,
+      "name": "rate_limit_exceeded",
+      "message": "合成"
+    }
+  }
+}

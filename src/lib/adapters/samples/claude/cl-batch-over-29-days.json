@@ -1,0 +1,13 @@
+{
+  "case": "cl-batch-over-29-days",
+  "row": "CL-09",
+  "kind": "降级例",
+  "expect": "降级：视为丢失，整批重排",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "batch_id": "msgbatch_0002",
+    "created_at": "2026-11-20T00:00:00Z",
+    "now": "2026-12-26T00:00:00Z",
+    "collected": false
+  }
+}

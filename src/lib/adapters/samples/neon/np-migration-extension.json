@@ -1,0 +1,11 @@
+{
+  "case": "np-migration-extension",
+  "row": "NP-04",
+  "kind": "反例",
+  "expect": "拒绝：迁移里写 extension（模板禁用这个词）",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "migration_file": "db/migrations/20270101000000_library_vectors.sql",
+    "sql": "create extension if not exists vector;"
+  }
+}

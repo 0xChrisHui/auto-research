@@ -1,0 +1,11 @@
+{
+  "case": "cc-nonzero-garbage",
+  "row": "CC-04",
+  "kind": "反例",
+  "expect": "拒绝：标准输出不是 JSON，errorKind=other",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "exit_code": 1,
+    "stdout_text": "合成：不是 JSON 的输出"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "case": "gm-start-beyond-duration",
+  "row": "GM-05",
+  "kind": "反例",
+  "expect": "拒绝发送：开始时间超过视频时长",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "video_duration_seconds": 3600,
+    "video_metadata": {
+      "start_offset": "9000s"
+    }
+  }
+}

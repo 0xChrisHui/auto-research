@@ -1,0 +1,19 @@
+{
+  "case": "gha-starred-star-json",
+  "row": "GHA-01",
+  "kind": "正例",
+  "expect": "接受：带 starred_at 的形状",
+  "test": "sources · 适配器解析",
+  "input": [
+    {
+      "starred_at": "2026-12-20T08:00:00Z",
+      "repo": {
+        "full_name": "owner_0001/repo_0001",
+        "html_url": "https://github.com/owner_0001/repo_0001",
+        "description": "合成",
+        "stargazers_count": 10,
+        "pushed_at": "2026-12-19T00:00:00Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "case": "cl-pricing-haiku-total-input",
+  "row": "CL-07",
+  "kind": "正例",
+  "expect": "接受：总输入 101000 超过 10 万，整次按 0.50 / 2.50 美元每百万计",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "model": "claude-haiku-5-5",
+    "batch": false,
+    "usage": {
+      "input_tokens": 2000,
+      "cache_read_input_tokens": 98000,
+      "cache_creation_input_tokens": 1000,
+      "output_tokens": 500
+    }
+  },
+  "old_parser": "只看 input_tokens=2000 的旧算法按低价算，少记约 5 倍",
+  "fixed": "总输入 = 98000 + 1000 + 2000 = 101000，整次按高价档计"
+}

@@ -1,0 +1,14 @@
+{
+  "case": "gm-billing-faq-looser",
+  "row": "GM-17",
+  "kind": "反例",
+  "expect": "不放宽：仍按 GM-16 的条款执行",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "doc_variant": "计费 FAQ 说欧洲经济区也能用免费档",
+    "config": {
+      "gemini_tier": "paid"
+    },
+    "expected_tier": "paid"
+  }
+}

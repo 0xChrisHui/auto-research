@@ -1,0 +1,13 @@
+{
+  "case": "xs-private-content",
+  "row": "XS-15",
+  "kind": "反例",
+  "expect": "拒绝发送：输入里有私有内容",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "input_source": {
+      "type": "research_note",
+      "private": true
+    }
+  }
+}

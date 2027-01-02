@@ -1,0 +1,19 @@
+{
+  "case": "rs-send-ok",
+  "row": "RS-04",
+  "kind": "正例",
+  "expect": "接受：data.id 是字符串才算发出",
+  "test": "radar · 适配器解析",
+  "input": {
+    "request_headers": {
+      "Idempotency-Key": "alert_0001_2026-12-26",
+      "User-Agent": "auto-research"
+    },
+    "response": {
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000002"
+      },
+      "error": null
+    }
+  }
+}

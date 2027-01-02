@@ -1,0 +1,15 @@
+{
+  "case": "exa-author-null",
+  "row": "EXA-02",
+  "kind": "正例",
+  "expect": "接受：author 为 null，作者记空",
+  "test": "collect · 适配器解析",
+  "input": {
+    "title": "合成标题",
+    "url": "https://example.com/c",
+    "author": null,
+    "id": "tmp_0001"
+  },
+  "old_parser": "只收字符串的 author 校验失败，整条丢掉",
+  "fixed": "author 为 null 或缺失都接受，作者记空"
+}

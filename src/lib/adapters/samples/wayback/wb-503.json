@@ -1,0 +1,11 @@
+{
+  "case": "wb-503",
+  "row": "WB-04",
+  "kind": "降级例",
+  "expect": "降级：429、503 本轮跳过",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 503,
+    "body_text": ""
+  }
+}

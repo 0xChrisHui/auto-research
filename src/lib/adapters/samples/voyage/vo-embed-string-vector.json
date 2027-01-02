@@ -1,0 +1,23 @@
+{
+  "case": "vo-embed-string-vector",
+  "row": "VO-04",
+  "kind": "反例",
+  "expect": "拒绝整次结果：出现字符串向量（我们不请求 base64）",
+  "test": "library · 适配器解析",
+  "input": {
+    "object": "list",
+    "data": [
+      {
+        "object": "embedding",
+        "embedding": "AAAAAAAAAAA=",
+        "index": 0
+      }
+    ],
+    "model": "voyage-4",
+    "usage": {
+      "total_tokens": 8
+    }
+  },
+  "old_parser": "只收 number[] 的解析直接抛类型错误，整轮任务中断",
+  "fixed": "识别为字符串向量，拒绝这次结果、记失败，其他段落照常"
+}

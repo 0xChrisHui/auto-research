@@ -1,0 +1,15 @@
+{
+  "case": "oa-cursor-end",
+  "row": "OA-03",
+  "kind": "正例",
+  "expect": "接受：next_cursor 为 null 且 results 为空就停",
+  "test": "sources · 适配器解析",
+  "input": {
+    "meta": {
+      "count": 120,
+      "per_page": 100,
+      "next_cursor": null
+    },
+    "results": []
+  }
+}

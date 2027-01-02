@@ -1,0 +1,10 @@
+{
+  "case": "ax-entry-ok",
+  "row": "AX-01",
+  "kind": "正例",
+  "expect": "接受：去掉前缀和版本号得 2612.00001；updated 和 published 不同记\"新版本\"",
+  "test": "sources · 适配器解析",
+  "input": {
+    "atom": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><opensearch:totalResults xmlns:opensearch=\"http://a9.com/-/spec/opensearch/1.1/\">1</opensearch:totalResults><entry><id>http://arxiv.org/abs/2612.00001v2</id><published>2026-12-01T00:00:00Z</published><updated>2026-12-20T00:00:00Z</updated><title>合成标题</title><summary>合成摘要</summary><author><name>Author 0001</name></author></entry></feed>"
+  }
+}

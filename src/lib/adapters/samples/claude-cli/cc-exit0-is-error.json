@@ -1,0 +1,19 @@
+{
+  "case": "cc-exit0-is-error",
+  "row": "CC-04",
+  "kind": "反例",
+  "expect": "拒绝：退出码 0 也不算成功，按 is_error 判",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "exit_code": 0,
+    "stdout": {
+      "type": "result",
+      "subtype": "success",
+      "is_error": true,
+      "result": "合成：别的错误",
+      "session_id": "sess_0003"
+    }
+  },
+  "old_parser": "按退出码 0 当成功，拿空结果入库",
+  "fixed": "errorKind=other，不入库，本轮不重试"
+}

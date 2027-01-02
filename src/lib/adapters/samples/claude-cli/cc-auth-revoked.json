@@ -1,0 +1,17 @@
+{
+  "case": "cc-auth-revoked",
+  "row": "CC-06",
+  "kind": "反例",
+  "expect": "拒绝：errorKind=auth_failed，停订阅通道，提醒一次，不改走 API",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "exit_code": 1,
+    "stdout": {
+      "type": "result",
+      "subtype": "success",
+      "is_error": true,
+      "result": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`.",
+      "session_id": "sess_0007"
+    }
+  }
+}

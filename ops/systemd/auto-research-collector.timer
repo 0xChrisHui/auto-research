@@ -1,0 +1,10 @@
+[Unit]
+Description=每 15 分钟跑一轮 auto-research 采集器
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

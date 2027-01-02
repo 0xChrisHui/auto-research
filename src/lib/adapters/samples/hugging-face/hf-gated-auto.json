@@ -1,0 +1,17 @@
+{
+  "case": "hf-gated-auto",
+  "row": "HF-03",
+  "kind": "正例",
+  "expect": "接受：gated 为 auto 或 manual 时只收元数据",
+  "test": "sources · 适配器解析",
+  "input": {
+    "id": "org_0001/model_0001",
+    "createdAt": "2026-12-20T00:00:00.000Z",
+    "lastModified": "2026-12-21T00:00:00.000Z",
+    "downloads": 10,
+    "likes": 1,
+    "gated": "auto"
+  },
+  "old_parser": "把 gated 当 boolean 的解析遇到字符串 auto 校验失败",
+  "fixed": "gated 取 false、auto、manual 三种"
+}

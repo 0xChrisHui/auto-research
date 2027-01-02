@@ -1,0 +1,17 @@
+{
+  "case": "cc-no-structured-output",
+  "row": "CC-09",
+  "kind": "反例",
+  "expect": "拒绝：没有 structured_output，errorKind=invalid_output，下一轮重排一次",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "exit_code": 0,
+    "stdout": {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "result": "合成：我不能按这个格式回答",
+      "session_id": "sess_0009"
+    }
+  }
+}

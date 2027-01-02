@@ -1,0 +1,12 @@
+{
+  "case": "ax-error-entry",
+  "row": "AX-02",
+  "kind": "反例",
+  "expect": "拒绝：错误 entry 不入库",
+  "test": "sources · 适配器解析",
+  "input": {
+    "atom": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><id>http://arxiv.org/api/errors#incorrect_id_format_for_1234.12345</id><title>Error</title><summary>incorrect id format for 1234.12345</summary></entry></feed>"
+  },
+  "old_parser": "把每个 entry 都当论文，错误信息被当成一篇论文入库",
+  "fixed": "id 以 http://arxiv.org/api/errors# 开头或 title 为 Error 时判为错误"
+}

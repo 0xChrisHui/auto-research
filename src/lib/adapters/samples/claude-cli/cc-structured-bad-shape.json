@@ -1,0 +1,25 @@
+{
+  "case": "cc-structured-bad-shape",
+  "row": "CC-09",
+  "kind": "反例",
+  "expect": "拒绝：structured_output 在但过不了 Zod，丢弃",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "exit_code": 0,
+    "stdout": {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "result": "",
+      "session_id": "sess_0010",
+      "structured_output": {
+        "items": [
+          {
+            "id": "item_0002",
+            "score": "高"
+          }
+        ]
+      }
+    }
+  }
+}

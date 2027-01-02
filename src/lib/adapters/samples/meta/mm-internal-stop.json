@@ -1,0 +1,12 @@
+{
+  "case": "mm-internal-stop",
+  "row": "MM-08",
+  "kind": "反例",
+  "expect": "拒绝新调用：预算闸到 10 美元内部硬停",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "lab_meta_spent_micro_usd": 10000000,
+    "next_reserve_micro_usd": 500000,
+    "internal_cap_micro_usd": 10000000
+  }
+}

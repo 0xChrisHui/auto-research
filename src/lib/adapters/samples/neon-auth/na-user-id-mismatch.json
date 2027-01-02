@@ -1,0 +1,16 @@
+{
+  "case": "na-user-id-mismatch",
+  "row": "NA-04",
+  "kind": "反例",
+  "expect": "拒绝：会话 user.id 不等于维护者 ID，当未登录，返回 403",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "session": {
+      "user": {
+        "id": "user_0002",
+        "email": "user_0002@example.com"
+      }
+    },
+    "MAINTAINER_USER_ID": "user_0001"
+  }
+}

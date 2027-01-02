@@ -1,0 +1,14 @@
+{
+  "case": "gha-token-readonly",
+  "row": "GHA-07",
+  "kind": "正例",
+  "expect": "接受：只读公开数据，Starring 只读",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "token_permissions": {
+      "starring": "read",
+      "metadata": "read"
+    },
+    "repository_access": "public_repositories"
+  }
+}

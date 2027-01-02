@@ -1,0 +1,10 @@
+{
+  "case": "gm-finish-max-tokens",
+  "row": "GM-11",
+  "kind": "降级例",
+  "expect": "降级：存为\"未读完\"",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "finishReason": "MAX_TOKENS"
+  }
+}

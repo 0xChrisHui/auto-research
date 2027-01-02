@@ -1,0 +1,15 @@
+{
+  "case": "exa-resolved-search-type",
+  "row": "EXA-01",
+  "kind": "反例",
+  "expect": "拒绝读 resolvedSearchType 做分支；warnings 只进运行记录",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "requestId": "req_0003",
+    "results": [],
+    "resolvedSearchType": "",
+    "warnings": [
+      "合成警告"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "case": "gr-private-question",
+  "row": "GR-08",
+  "kind": "反例",
+  "expect": "拒绝：问题来自研究日志或会员正文",
+  "test": "lab · 适配器解析",
+  "input": {
+    "question_source": {
+      "type": "research_note",
+      "private": true
+    }
+  }
+}

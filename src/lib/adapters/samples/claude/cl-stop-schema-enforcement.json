@@ -1,0 +1,24 @@
+{
+  "case": "cl-stop-schema-enforcement",
+  "row": "CL-04",
+  "kind": "反例",
+  "expect": "拒绝这次输出，重发一次",
+  "test": "assess · 适配器解析",
+  "input": {
+    "custom_id": "item_0004",
+    "result": {
+      "type": "succeeded",
+      "message": {
+        "stop_reason": "schema_enforcement_failed",
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"score\": "
+          }
+        ]
+      }
+    }
+  },
+  "old_parser": "只认 7 个旧值的枚举校验遇到 schema_enforcement_failed 抛错，或把它当成功解析半截 JSON",
+  "fixed": "丢弃这次输出，重发一次；第二次仍失败记\"整理失败\""
+}

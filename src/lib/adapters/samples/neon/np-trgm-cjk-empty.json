@@ -1,0 +1,11 @@
+{
+  "case": "np-trgm-cjk-empty",
+  "row": "NP-07",
+  "kind": "降级例",
+  "expect": "降级：show_trgm 为空，中日韩关键词改用 ILIKE 顺序扫描",
+  "test": "library · 适配器解析",
+  "input": {
+    "sql": "select show_trgm('前端审美')",
+    "result": []
+  }
+}

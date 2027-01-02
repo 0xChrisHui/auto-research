@@ -1,0 +1,10 @@
+{
+  "case": "np-trgm-two-chars",
+  "row": "NP-07",
+  "kind": "降级例",
+  "expect": "降级：两个字以内的查询只走向量检索",
+  "test": "library · 适配器解析",
+  "input": {
+    "query": "审美"
+  }
+}

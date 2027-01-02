@@ -1,0 +1,13 @@
+{
+  "case": "np-sslmode-require",
+  "row": "NP-02",
+  "kind": "正例",
+  "expect": "接受：require 加 rejectUnauthorized:true",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "sslmode": "require",
+    "ssl": {
+      "rejectUnauthorized": true
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "case": "vc-budget-webhook-bad-sig",
+  "row": "VC-04",
+  "kind": "反例",
+  "expect": "拒绝：x-vercel-signature 校验不过（第一期不接 webhook，留给以后）",
+  "test": "foundation · 回调验签",
+  "input": {
+    "headers": {
+      "x-vercel-signature": "0000000000000000000000000000000000000000"
+    },
+    "body": "{\"type\":\"budget.reached\",\"payload\":{}}",
+    "secret": "<合成签名密钥>"
+  }
+}

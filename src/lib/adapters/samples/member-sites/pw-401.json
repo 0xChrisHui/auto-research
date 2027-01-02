@@ -1,0 +1,11 @@
+{
+  "case": "pw-401",
+  "row": "PW-04",
+  "kind": "降级例",
+  "expect": "降级：401、403 同样判为需要重新登录",
+  "test": "member-sites · 适配器解析",
+  "input": {
+    "status": 401,
+    "final_url": "https://members.example.com/feed"
+  }
+}

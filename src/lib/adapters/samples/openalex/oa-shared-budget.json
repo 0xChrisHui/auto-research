@@ -1,0 +1,14 @@
+{
+  "case": "oa-shared-budget",
+  "row": "OA-01",
+  "kind": "正例",
+  "expect": "接受：测试、正式按共用一份每天 1 美元估算",
+  "test": "sources · 适配器解析",
+  "input": {
+    "keys": [
+      "auto-research-test",
+      "auto-research-prod"
+    ],
+    "daily_budget_usd": 1
+  }
+}

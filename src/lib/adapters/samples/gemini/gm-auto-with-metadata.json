@@ -1,0 +1,15 @@
+{
+  "case": "gm-auto-with-metadata",
+  "row": "GM-05",
+  "kind": "反例",
+  "expect": "拒绝发送：传了 videoMetadata 又写 AUTO 会 400",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "part": {
+      "video_metadata": {
+        "end_offset": "600s"
+      },
+      "media_processing": "AUTO"
+    }
+  }
+}

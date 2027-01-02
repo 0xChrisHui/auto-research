@@ -1,0 +1,22 @@
+{
+  "case": "cl-stop-unknown",
+  "row": "CL-04",
+  "kind": "反例",
+  "expect": "拒绝：未知 stop_reason 不入库，记原因",
+  "test": "assess · 适配器解析",
+  "input": {
+    "custom_id": "item_0005",
+    "result": {
+      "type": "succeeded",
+      "message": {
+        "stop_reason": "future_reason_0001",
+        "content": [
+          {
+            "type": "text",
+            "text": "合成"
+          }
+        ]
+      }
+    }
+  }
+}

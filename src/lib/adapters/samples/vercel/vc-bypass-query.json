@@ -1,0 +1,12 @@
+{
+  "case": "vc-bypass-query",
+  "row": "VC-07",
+  "kind": "反例",
+  "expect": "拒绝：用查询参数传放行密钥（URL 会进日志）",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "request": {
+      "url": "https://preview-0001.example.com/?x-vercel-protection-bypass=<合成放行值>"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "case": "na-session-null",
+  "row": "NA-05",
+  "kind": "反例",
+  "expect": "拒绝：user 为 null，当未登录",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "data": {
+      "session": null,
+      "user": null
+    },
+    "error": null
+  }
+}

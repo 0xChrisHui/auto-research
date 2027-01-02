@@ -1,0 +1,19 @@
+{
+  "case": "exa-unknown-tag",
+  "row": "EXA-04",
+  "kind": "降级例",
+  "expect": "降级：不认识的 tag 按 CRAWL_UNKNOWN_ERROR 处理",
+  "test": "collect · 适配器解析",
+  "input": {
+    "statuses": [
+      {
+        "id": "https://example.com/h",
+        "status": "error",
+        "error": {
+          "tag": "CRAWL_FUTURE_0001",
+          "httpStatusCode": null
+        }
+      }
+    ]
+  }
+}

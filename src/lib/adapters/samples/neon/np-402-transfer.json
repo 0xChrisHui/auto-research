@@ -1,0 +1,13 @@
+{
+  "case": "np-402-transfer",
+  "row": "NP-09",
+  "kind": "降级例",
+  "expect": "降级：公网传输超额，按\"数据库额度用完\"处理",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "http_status": 402,
+    "body": {
+      "message": "合成：data transfer quota exceeded"
+    }
+  }
+}

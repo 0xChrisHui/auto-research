@@ -1,0 +1,13 @@
+{
+  "case": "cc-auth-method-api-key",
+  "row": "CC-08",
+  "kind": "反例",
+  "expect": "拒绝启动：auth status 显示用的是 API key",
+  "test": "foundation · 调用桥离线测试",
+  "input": {
+    "auth_status_exit": 0,
+    "auth_status": {
+      "authMethod": "api_key"
+    }
+  }
+}

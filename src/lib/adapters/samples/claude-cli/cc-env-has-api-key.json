@@ -1,0 +1,15 @@
+{
+  "case": "cc-env-has-api-key",
+  "row": "CC-01",
+  "kind": "反例",
+  "expect": "拒绝启动：环境里有 ANTHROPIC_API_KEY",
+  "test": "foundation · 调用桥离线测试",
+  "input": {
+    "env": {
+      "PATH": "/usr/bin",
+      "HOME": "/home/ar-claude",
+      "CLAUDE_CODE_OAUTH_TOKEN": "fake-token-0001",
+      "ANTHROPIC_API_KEY": "fake-key-0001"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "case": "gm-two-env-vars",
+  "row": "GM-01",
+  "kind": "反例",
+  "expect": "拒绝启动：两个都在，防止用错项目的 key",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "env_names_present": [
+      "GEMINI_API_KEY",
+      "GOOGLE_API_KEY"
+    ]
+  }
+}

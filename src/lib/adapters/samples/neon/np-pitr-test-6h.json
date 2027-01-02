@@ -1,0 +1,12 @@
+{
+  "case": "np-pitr-test-6h",
+  "row": "NP-08",
+  "kind": "降级例",
+  "expect": "降级：测试库误删已超过 6 小时，改用全量导出恢复",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "project": "auto-research-test",
+    "history_retention_seconds": 21600,
+    "deleted_hours_ago": 8
+  }
+}

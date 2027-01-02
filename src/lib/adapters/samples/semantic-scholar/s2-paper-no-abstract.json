@@ -1,0 +1,15 @@
+{
+  "case": "s2-paper-no-abstract",
+  "row": "S2-05",
+  "kind": "正例",
+  "expect": "接受：abstract 缺失不当质量差",
+  "test": "sources · 适配器解析",
+  "input": {
+    "paperId": "0000000000000000000000000000000000000003",
+    "corpusId": 1000003,
+    "title": "合成标题",
+    "abstract": null,
+    "year": 2026,
+    "publicationDate": null
+  }
+}

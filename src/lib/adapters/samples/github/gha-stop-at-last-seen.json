@@ -1,0 +1,18 @@
+{
+  "case": "gha-stop-at-last-seen",
+  "row": "GHA-02",
+  "kind": "正例",
+  "expect": "接受：按加星时间倒序翻到上次记录的 starred_at 就停",
+  "test": "sources · 适配器解析",
+  "input": {
+    "last_seen_starred_at": "2026-12-20T08:00:00Z",
+    "page": [
+      {
+        "starred_at": "2026-12-22T00:00:00Z"
+      },
+      {
+        "starred_at": "2026-12-20T08:00:00Z"
+      }
+    ]
+  }
+}

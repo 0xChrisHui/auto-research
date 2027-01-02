@@ -1,0 +1,14 @@
+{
+  "case": "rs-prod-no-verified-domain",
+  "row": "RS-02",
+  "kind": "反例",
+  "expect": "拒绝：没有已验证域名就不发信，只在工作台告警",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "env": "production",
+    "verified_domains": [],
+    "from": "alerts@mail.example.com"
+  },
+  "old_parser": "按 RS-01 以为正式环境也能用 resend.dev 发提醒",
+  "fixed": "Production 没有已验证域名时不调用发信接口"
+}

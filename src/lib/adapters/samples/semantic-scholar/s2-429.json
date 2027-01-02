@@ -1,0 +1,14 @@
+{
+  "case": "s2-429",
+  "row": "S2-02",
+  "kind": "降级例",
+  "expect": "降级：指数退避最多 3 次，之后本轮跳过",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {},
+    "body": {
+      "message": "合成：Too Many Requests"
+    }
+  }
+}

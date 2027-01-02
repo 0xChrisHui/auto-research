@@ -1,0 +1,15 @@
+# 调用桥正式入口（计划 1.17）：谁能连由套接字属组决定，请求自带 env 会被拒绝。
+[Unit]
+Description=调用桥套接字（正式入口）
+
+[Socket]
+ListenStream=/run/auto-research/claude-prod.sock
+SocketUser=root
+SocketGroup=ar-claude-prod
+SocketMode=0660
+DirectoryMode=0755
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

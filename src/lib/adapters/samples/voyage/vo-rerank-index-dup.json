@@ -1,0 +1,26 @@
+{
+  "case": "vo-rerank-index-dup",
+  "row": "VO-10",
+  "kind": "降级例",
+  "expect": "降级：index 重复，拒绝这次重排，用原顺序",
+  "test": "library · 适配器解析",
+  "input": {
+    "object": "list",
+    "data": [
+      {
+        "relevance_score": 0.82,
+        "index": 0
+      },
+      {
+        "relevance_score": 0.31,
+        "index": 0
+      }
+    ],
+    "model": "rerank-3-lite",
+    "usage": {
+      "total_tokens": 40
+    }
+  },
+  "old_parser": "直接按 index 取文档的旧解析会把同一篇排两次、丢掉另一篇",
+  "fixed": "校验 index 各出现一次，不满足就降级为原顺序"
+}

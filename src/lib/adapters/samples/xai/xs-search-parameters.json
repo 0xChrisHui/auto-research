@@ -1,0 +1,14 @@
+{
+  "case": "xs-search-parameters",
+  "row": "XS-14",
+  "kind": "反例",
+  "expect": "拒绝发送：旧参数 search_parameters",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "model": "grok-4.7",
+    "input": "合成",
+    "search_parameters": {
+      "mode": "on"
+    }
+  }
+}

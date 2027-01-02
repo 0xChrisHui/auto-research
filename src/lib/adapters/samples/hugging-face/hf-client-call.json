@@ -1,0 +1,17 @@
+{
+  "case": "hf-client-call",
+  "row": "HF-01",
+  "kind": "正例",
+  "expect": "接受：用官方 JS 客户端 listModels",
+  "test": "sources · 适配器解析",
+  "input": {
+    "client": "@huggingface/hub",
+    "fn": "listModels",
+    "args": {
+      "search": {
+        "query": "avatar"
+      },
+      "limit": 100
+    }
+  }
+}

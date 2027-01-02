@@ -1,0 +1,10 @@
+{
+  "case": "wb-none",
+  "row": "WB-03",
+  "kind": "正例",
+  "expect": "接受：closest 缺失当\"没有存档\"",
+  "test": "sources · 适配器解析",
+  "input": {
+    "archived_snapshots": {}
+  }
+}

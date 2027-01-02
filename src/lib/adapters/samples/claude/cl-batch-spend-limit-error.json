@@ -1,0 +1,21 @@
+{
+  "case": "cl-batch-spend-limit-error",
+  "row": "CL-10",
+  "kind": "降级例",
+  "expect": "降级：本批不再重提，按 CL-12 的封顶处理",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 429,
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "rate_limit_error",
+        "message": "合成：已到花费上限",
+        "details": {
+          "error_code": "enforced_spend_limit_reached"
+        }
+      },
+      "request_id": "req_0004"
+    }
+  }
+}

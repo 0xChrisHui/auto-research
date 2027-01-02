@@ -1,0 +1,13 @@
+{
+  "case": "np-53000",
+  "row": "NP-09",
+  "kind": "降级例",
+  "expect": "降级：采集器整体停下，工作台只读，提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "error": {
+      "code": "53000",
+      "message": "合成：计算时长额度用完"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "case": "pw-profile-locked",
+  "row": "PW-01",
+  "kind": "降级例",
+  "expect": "降级：拿不到锁或资料夹被占用，跳过本轮并记运行记录；不去结束别的浏览器进程",
+  "test": "member-sites · 适配器解析",
+  "input": {
+    "lock_file": "local/member-sites/profile.lock",
+    "acquired": false,
+    "launch_error": "合成：user data directory is already in use"
+  }
+}

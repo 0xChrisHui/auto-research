@@ -1,0 +1,15 @@
+{
+  "case": "vo-rerank3-unknown",
+  "row": "VO-08",
+  "kind": "降级例",
+  "expect": "降级：按 VO-07 不重排，提醒一次",
+  "test": "library · Mock 响应",
+  "input": {
+    "status": 400,
+    "body": {
+      "detail": "合成：Model rerank-3-lite is not supported"
+    }
+  },
+  "old_parser": "照参考页只认 rerank-2.5，看到报错就自动换成 rerank-2.5",
+  "fixed": "不换模型，按 VO-07 降级并提醒"
+}

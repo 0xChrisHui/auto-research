@@ -1,0 +1,23 @@
+{
+  "case": "exa-402-x402",
+  "row": "EXA-06",
+  "kind": "反例",
+  "expect": "拒绝做任何支付动作：识别为\"缺 key\"的配置错误",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 402,
+    "body": {
+      "x402Version": 1,
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "example-network",
+          "maxAmountRequired": "1000",
+          "payTo": "<合成地址>"
+        }
+      ]
+    }
+  },
+  "old_parser": "按 ErrorResponse 读 tag 拿到 undefined，当未知错误重试",
+  "fixed": "识别付款挑战外形，停用并提示配置缺 key"
+}

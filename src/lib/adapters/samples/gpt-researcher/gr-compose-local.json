@@ -1,0 +1,20 @@
+{
+  "case": "gr-compose-local",
+  "row": "GR-02",
+  "kind": "正例",
+  "expect": "接受：端口只绑 127.0.0.1，restart 为 no",
+  "test": "lab · 适配器解析",
+  "input": {
+    "services": {
+      "gpt-researcher": {
+        "ports": [
+          "127.0.0.1:8000:8000"
+        ],
+        "restart": "no",
+        "volumes": [
+          "./local/gptr/outputs:/usr/src/app/outputs"
+        ]
+      }
+    }
+  }
+}

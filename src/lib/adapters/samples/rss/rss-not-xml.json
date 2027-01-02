@@ -1,0 +1,14 @@
+{
+  "case": "rss-not-xml",
+  "row": "RSS-05",
+  "kind": "降级例",
+  "expect": "降级：Content-Type 不是 XML，本轮算失败并记录；连续 3 轮停这个源并提醒一次",
+  "test": "feeds · Mock 响应",
+  "input": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/html; charset=utf-8"
+    },
+    "body_text": "<html>合成</html>"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "case": "rs-to-not-approved",
+  "row": "RS-04",
+  "kind": "反例",
+  "expect": "拒绝发送：to 不在已批准收件地址里",
+  "test": "radar · 适配器解析",
+  "input": {
+    "to": "someone_0001@example.com",
+    "approved_recipients": [
+      "owner@example.com"
+    ]
+  }
+}

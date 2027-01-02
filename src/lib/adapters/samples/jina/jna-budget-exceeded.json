@@ -1,0 +1,16 @@
+{
+  "case": "jna-budget-exceeded",
+  "row": "JNA-07",
+  "kind": "降级例",
+  "expect": "降级：超出 X-Token-Budget 请求失败，这个 URL 走兜底",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 422,
+    "body": {
+      "code": 422,
+      "status": 42206,
+      "name": "AssertionFailureError",
+      "message": "合成：token budget exceeded"
+    }
+  }
+}

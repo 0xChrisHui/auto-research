@@ -1,0 +1,13 @@
+{
+  "case": "xs-reserve-without-calibration",
+  "row": "XS-09",
+  "kind": "反例",
+  "expect": "拒绝正式调用：小额实测没过，闸门关着",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "capability_gates": {
+      "x_small_test_passed": false
+    },
+    "request": "x_search"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "case": "vc-stream-export",
+  "row": "VC-03",
+  "kind": "正例",
+  "expect": "接受：流式响应不受 4.5 MB 限制",
+  "test": "library · 适配器解析",
+  "input": {
+    "route": "GET /api/uploads/upl_0001",
+    "transfer_encoding": "chunked",
+    "bytes": 8388608
+  }
+}

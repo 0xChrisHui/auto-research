@@ -1,0 +1,19 @@
+{
+  "case": "brv-version-404",
+  "row": "BRV-05",
+  "kind": "反例",
+  "expect": "拒绝：版本日期不存在，按配置错误停用并提醒",
+  "test": "collect · Mock 响应",
+  "input": {
+    "status": 404,
+    "body": {
+      "type": "ErrorResponse",
+      "error": {
+        "id": "err_0004",
+        "status": 404,
+        "code": "API_VERSION_NOT_FOUND",
+        "detail": "合成"
+      }
+    }
+  }
+}

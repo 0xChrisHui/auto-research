@@ -1,0 +1,11 @@
+{
+  "case": "gm-model-redirect",
+  "row": "GM-19",
+  "kind": "降级例",
+  "expect": "降级：modelVersion 与配置不符，内容照收，记运行记录并提醒一次",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "config_model": "gemini-3.6-flash",
+    "modelVersion": "gemini-3.8-flash"
+  }
+}

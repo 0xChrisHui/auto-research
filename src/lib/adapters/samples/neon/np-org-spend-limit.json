@@ -1,0 +1,17 @@
+{
+  "case": "np-org-spend-limit",
+  "row": "NP-10",
+  "kind": "反例",
+  "expect": "拒绝把 Neon 当本项目的硬上限；不改组织级设置，费用记为\"只提醒\"",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "console": {
+      "project_spend_limit": null,
+      "org_spend_limit": "组织级，归底座会话"
+    },
+    "api_error": {
+      "status": 403,
+      "code": "SPENDING_LIMIT_EXCEEDED"
+    }
+  }
+}

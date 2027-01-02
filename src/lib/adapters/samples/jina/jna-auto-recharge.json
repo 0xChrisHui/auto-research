@@ -1,0 +1,12 @@
+{
+  "case": "jna-auto-recharge",
+  "row": "JNA-07",
+  "kind": "反例",
+  "expect": "拒绝：开自动充值",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "console": {
+      "auto_recharge": true
+    }
+  }
+}

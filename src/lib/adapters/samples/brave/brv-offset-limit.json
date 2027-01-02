@@ -1,0 +1,14 @@
+{
+  "case": "brv-offset-limit",
+  "row": "BRV-03",
+  "kind": "正例",
+  "expect": "接受：最多翻到 offset=2，即使还有更多也停",
+  "test": "collect · 适配器解析",
+  "input": {
+    "offset": 2,
+    "query": {
+      "more_results_available": true
+    },
+    "expected_next_request": null
+  }
+}

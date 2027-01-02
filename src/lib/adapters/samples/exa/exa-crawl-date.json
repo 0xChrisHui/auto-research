@@ -1,0 +1,11 @@
+{
+  "case": "exa-crawl-date",
+  "row": "EXA-03",
+  "kind": "反例",
+  "expect": "拒绝发送 startCrawlDate、endCrawlDate",
+  "test": "collect · 适配器解析",
+  "input": {
+    "query": "合成关键词",
+    "startCrawlDate": "2026-12-01T00:00:00.000Z"
+  }
+}

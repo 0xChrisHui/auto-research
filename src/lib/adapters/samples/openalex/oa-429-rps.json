@@ -1,0 +1,21 @@
+{
+  "case": "oa-429-rps",
+  "row": "OA-04",
+  "kind": "正例",
+  "expect": "接受：每秒类 429 按 Retry-After 重试，最多 3 次",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {
+      "Retry-After": "1"
+    },
+    "body": {
+      "error": "Too Many Requests",
+      "message": "合成",
+      "reason": "requests_per_second",
+      "perSecondLimit": 30,
+      "retryAfter": 1,
+      "dailyRemainingUsd": 0.95
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "case": "rs-cname-proxied",
+  "row": "RS-03",
+  "kind": "反例",
+  "expect": "拒绝：CNAME 开了代理，改成不代理再验",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "record": {
+      "type": "CNAME",
+      "proxied": true
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "case": "brv-usage-limit",
+  "row": "BRV-07",
+  "kind": "正例",
+  "expect": "接受：控制台设了月度 usage limit，到额 402 当硬停",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "subscription": {
+      "usage_limit_usd": 5,
+      "keys": [
+        "auto-research-test",
+        "auto-research-prod"
+      ]
+    },
+    "when_reached": {
+      "status": 402,
+      "code": "USAGE_LIMIT_EXCEEDED"
+    }
+  }
+}

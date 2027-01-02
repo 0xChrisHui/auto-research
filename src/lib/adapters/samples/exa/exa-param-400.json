@@ -1,0 +1,15 @@
+{
+  "case": "exa-param-400",
+  "row": "EXA-03",
+  "kind": "降级例",
+  "expect": "降级：400 点名的参数去掉后重试一次并记日志",
+  "test": "collect · Mock 响应",
+  "input": {
+    "status": 400,
+    "body": {
+      "requestId": "req_0004",
+      "error": "合成：includeDomains is not supported for this search type",
+      "tag": "INVALID_REQUEST_BODY"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "case": "pw-default-chrome-profile",
+  "row": "PW-02",
+  "kind": "反例",
+  "expect": "拒绝：指向日常 Chrome 资料夹",
+  "test": "member-sites · 适配器解析",
+  "input": {
+    "userDataDir": "C:/Users/<你>/AppData/Local/Google/Chrome/User Data"
+  }
+}

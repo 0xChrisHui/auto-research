@@ -1,0 +1,14 @@
+{
+  "case": "np-size-limit",
+  "row": "NP-09",
+  "kind": "降级例",
+  "expect": "降级：写入失败，读取和导出照常；先清最老的快照",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "error": {
+      "message": "could not extend file because project size limit (1024 MB) has been exceeded"
+    }
+  },
+  "old_parser": "只按 SQLSTATE 分支的旧逻辑认不出这条（文档没给 code），当普通错误重试",
+  "fixed": "按 message 关键字 project size limit 识别为存储额度用完"
+}

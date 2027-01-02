@@ -1,0 +1,15 @@
+{
+  "case": "rs-testing-mode-403",
+  "row": "RS-01",
+  "kind": "降级例",
+  "expect": "降级：只在工作台显示告警，不重试",
+  "test": "radar · Mock 响应",
+  "input": {
+    "status": 403,
+    "body": {
+      "statusCode": 403,
+      "name": "validation_error",
+      "message": "Testing mode only allows sending to your own email address"
+    }
+  }
+}

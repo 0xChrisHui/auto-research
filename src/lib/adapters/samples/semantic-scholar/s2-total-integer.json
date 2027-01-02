@@ -1,0 +1,15 @@
+{
+  "case": "s2-total-integer",
+  "row": "S2-03",
+  "kind": "正例",
+  "expect": "接受：total 是整数也兼容，只作参考",
+  "test": "sources · 适配器解析",
+  "input": {
+    "total": 15117,
+    "offset": 0,
+    "next": 10,
+    "data": []
+  },
+  "old_parser": "照 swagger 把 total 标成 string 写的解析遇到整数 15117 校验失败",
+  "fixed": "total 接受字符串和数字，按 next 决定翻页"
+}

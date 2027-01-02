@@ -1,0 +1,11 @@
+{
+  "case": "gm-tokens-70-per-frame",
+  "row": "GM-09",
+  "kind": "反例",
+  "expect": "不采用每帧 70：仍按每秒 300 预留",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "doc_variant": "媒体分辨率页每帧 70、音频每秒 25",
+    "video_seconds": 600
+  }
+}

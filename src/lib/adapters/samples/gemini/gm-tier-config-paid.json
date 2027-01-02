@@ -1,0 +1,12 @@
+{
+  "case": "gm-tier-config-paid",
+  "row": "GM-16",
+  "kind": "正例",
+  "expect": "接受：模板使用者把档位配成付费时用付费 key",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "config": {
+      "gemini_tier": "paid"
+    }
+  }
+}

@@ -10,6 +10,9 @@ out/
 coverage/
 playwright-report/
 test-results/
+*.tsbuildinfo
+# Next 每次 dev/build 都会改写它，按官方模板不入库
+next-env.d.ts
 
 # 本机工具状态（Cezar 等）
 .cezar-*

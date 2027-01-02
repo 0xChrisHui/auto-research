@@ -1,0 +1,14 @@
+{
+  "case": "vc-marker-only-manual-test",
+  "row": "VC-02",
+  "kind": "正例",
+  "expect": "接受：只有 manual-test 显示标记，才放真实值",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "debug_marker": {
+      "manual-test": "manual-test-only",
+      "pr-preview": "无",
+      "integration": "无"
+    }
+  }
+}

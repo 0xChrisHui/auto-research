@@ -1,0 +1,16 @@
+{
+  "case": "vo-private-after-optout",
+  "row": "VO-15",
+  "kind": "正例",
+  "expect": "接受：闸门已开，私有内容照常向量化",
+  "test": "library · 适配器解析",
+  "input": {
+    "item": {
+      "id": "item_0002",
+      "private": true
+    },
+    "capability_gates": {
+      "voyage_training_off": true
+    }
+  }
+}

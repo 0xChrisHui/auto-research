@@ -1,0 +1,14 @@
+{
+  "case": "xs-post-outside-window",
+  "row": "XS-06",
+  "kind": "降级例",
+  "expect": "降级：时间窗外的帖子存为背景，不触发重大进展提醒",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "window": {
+      "from_date": "2026-12-24",
+      "to_date": "2026-12-26"
+    },
+    "post_created_at": "2026-11-01T08:00:00Z"
+  }
+}

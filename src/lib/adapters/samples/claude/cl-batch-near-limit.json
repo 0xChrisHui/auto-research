@@ -1,0 +1,14 @@
+{
+  "case": "cl-batch-near-limit",
+  "row": "CL-10",
+  "kind": "降级例",
+  "expect": "降级：按整批上限预留，余额只够三分之一时只提交小批",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "budget": {
+      "remaining_micro_usd": 400000,
+      "batch_max_cost_micro_usd": 1200000,
+      "batch_size": 30
+    }
+  }
+}

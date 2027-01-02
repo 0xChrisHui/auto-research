@@ -1,0 +1,11 @@
+{
+  "case": "pw-profile-in-repo",
+  "row": "PW-05",
+  "kind": "反例",
+  "expect": "拒绝：资料夹不在 local/ 或没被 Git 忽略",
+  "test": "member-sites · 适配器解析",
+  "input": {
+    "userDataDir": "member-profile/",
+    "git_check_ignore": false
+  }
+}

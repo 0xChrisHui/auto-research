@@ -1,0 +1,23 @@
+{
+  "case": "gm-youtube-request",
+  "row": "GM-02",
+  "kind": "正例",
+  "expect": "接受：每次一个视频，只发规范化的 watch 链接",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "contents": [
+      {
+        "parts": [
+          {
+            "text": "<固定提问模板>"
+          },
+          {
+            "file_data": {
+              "file_uri": "https://www.youtube.com/watch?v=AAAAAAAAAA1"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

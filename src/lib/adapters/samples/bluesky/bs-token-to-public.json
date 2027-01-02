@@ -1,0 +1,13 @@
+{
+  "case": "bs-token-to-public",
+  "row": "BS-01",
+  "kind": "反例",
+  "expect": "拒绝发送：不向 public.api 发任何令牌",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "url": "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed",
+    "request_headers": {
+      "Authorization": "<任何令牌>"
+    }
+  }
+}

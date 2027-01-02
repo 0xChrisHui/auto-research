@@ -1,0 +1,16 @@
+{
+  "case": "gh-bypass-write-role",
+  "row": "GH-07",
+  "kind": "反例",
+  "expect": "拒绝：把越过权限给 Write 角色，开发账号也会获得越过权",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "bypass_actors": [
+      {
+        "actor_type": "RepositoryRole",
+        "actor_id": 4,
+        "bypass_mode": "pull_request"
+      }
+    ]
+  }
+}

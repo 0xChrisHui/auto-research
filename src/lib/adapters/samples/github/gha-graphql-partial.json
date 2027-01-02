@@ -1,0 +1,26 @@
+{
+  "case": "gha-graphql-partial",
+  "row": "GHA-06",
+  "kind": "降级例",
+  "expect": "降级：有 data 也有 errors，标\"不完整\"",
+  "test": "sources · 适配器解析",
+  "input": {
+    "data": {
+      "user": {
+        "starredRepositories": {
+          "edges": [],
+          "pageInfo": {
+            "endCursor": null,
+            "hasNextPage": false
+          }
+        }
+      }
+    },
+    "errors": [
+      {
+        "type": "MAX_NODE_LIMIT_EXCEEDED",
+        "message": "合成"
+      }
+    ]
+  }
+}

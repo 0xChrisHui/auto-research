@@ -1,0 +1,11 @@
+{
+  "case": "cl-pricing-haiku-over-100k-estimate",
+  "row": "CL-07",
+  "kind": "反例",
+  "expect": "拒绝发送：估算超过 10 万，先切段",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "model": "claude-haiku-5-5",
+    "estimated_input_tokens": 120000
+  }
+}

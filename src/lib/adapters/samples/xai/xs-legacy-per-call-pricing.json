@@ -1,0 +1,18 @@
+{
+  "case": "xs-legacy-per-call-pricing",
+  "row": "XS-10",
+  "kind": "反例",
+  "expect": "拒绝按每千次调用 5 美元估预算",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "usage": {
+      "server_side_tool_usage_details": {
+        "x_search_calls": 2,
+        "x_posts_fetched": 44,
+        "x_users_fetched": 3
+      }
+    }
+  },
+  "old_parser": "按 2025 年的每千次调用 5 美元估，只记 10000 微美元",
+  "fixed": "按帖子数和账号数估，记 250000 微美元加 token 费"
+}

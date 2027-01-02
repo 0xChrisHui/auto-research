@@ -1,0 +1,14 @@
+{
+  "case": "na-allow-sign-up-field",
+  "row": "NA-03",
+  "kind": "反例",
+  "expect": "拒绝：两种字段名都不作\"注册已关\"的证据",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "config_readback": {
+      "allow_sign_up": false
+    }
+  },
+  "old_parser": "照 MCP 工具说明读 allow_sign_up=false 就判为已关",
+  "fixed": "以 D1 的真实注册尝试为准"
+}

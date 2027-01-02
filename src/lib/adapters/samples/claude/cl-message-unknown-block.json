@@ -1,0 +1,29 @@
+{
+  "case": "cl-message-unknown-block",
+  "row": "CL-03",
+  "kind": "正例",
+  "expect": "接受：忽略未知块和未知字段，正文照取",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "id": "msg_0003",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+      {
+        "type": "future_block_0001",
+        "data": {}
+      },
+      {
+        "type": "text",
+        "text": "合成正文"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "diagnostics": null,
+    "new_field_0001": true,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 5
+    }
+  }
+}

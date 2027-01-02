@@ -1,0 +1,12 @@
+{
+  "case": "jna-set-cookie",
+  "row": "JNA-04",
+  "kind": "反例",
+  "expect": "拒绝：用 X-Set-Cookie 转发登录态",
+  "test": "collect · 适配器解析",
+  "input": {
+    "request_headers": {
+      "X-Set-Cookie": "session=<合成>"
+    }
+  }
+}

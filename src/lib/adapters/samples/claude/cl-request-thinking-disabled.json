@@ -1,0 +1,20 @@
+{
+  "case": "cl-request-thinking-disabled",
+  "row": "CL-17",
+  "kind": "反例",
+  "expect": "拒绝发送：Sonnet 5.6 思考不能关",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "model": "claude-sonnet-5-6",
+    "max_tokens": 4000,
+    "thinking": {
+      "type": "disabled"
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "合成"
+      }
+    ]
+  }
+}

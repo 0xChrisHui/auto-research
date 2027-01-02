@@ -1,0 +1,17 @@
+{
+  "case": "ax-parallel",
+  "row": "AX-04",
+  "kind": "反例",
+  "expect": "拒绝：测试和正式同时发两个请求",
+  "test": "sources · 适配器解析",
+  "input": {
+    "in_flight": [
+      {
+        "env": "test"
+      },
+      {
+        "env": "prod"
+      }
+    ]
+  }
+}

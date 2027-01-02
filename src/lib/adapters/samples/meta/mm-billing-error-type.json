@@ -1,0 +1,20 @@
+{
+  "case": "mm-billing-error-type",
+  "row": "MM-11",
+  "kind": "正例",
+  "expect": "接受：未知 type 按状态码 402 和 code 处理",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 402,
+    "body": {
+      "error": {
+        "message": "合成",
+        "type": "billing_error",
+        "param": null,
+        "code": "billing_not_configured"
+      }
+    }
+  },
+  "old_parser": "按字段表四种 type 白名单校验，billing_error 报未知类型",
+  "fixed": "不按 type 白名单，402 按付款问题处理（MM-09）"
+}

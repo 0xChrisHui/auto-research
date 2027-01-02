@@ -1,0 +1,21 @@
+{
+  "case": "xs-no-annotations",
+  "row": "XS-07",
+  "kind": "降级例",
+  "expect": "降级：存为\"无出处的摘要\"，不进主张和待办",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "output": [
+      {
+        "type": "message",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "合成摘要",
+            "annotations": []
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "case": "cl-error-unknown-type",
+  "row": "CL-11",
+  "kind": "正例",
+  "expect": "接受：未知 type 按状态码 503 当可重试",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 503,
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "future_error_0001",
+        "message": "合成"
+      },
+      "request_id": "req_0006"
+    }
+  },
+  "old_parser": "按 error.type 白名单分支的旧解析遇到未知值抛错，整轮中断",
+  "fixed": "按状态码处理：503 退避重试，最多 3 次"
+}

@@ -1,0 +1,14 @@
+{
+  "case": "mm-public-ok",
+  "row": "MM-14",
+  "kind": "正例",
+  "expect": "接受：只送公开资料，store:false，实测后删除内容",
+  "test": "lab · 适配器解析",
+  "input": {
+    "sample_item": {
+      "id": "item_0004",
+      "private": false
+    },
+    "store": false
+  }
+}

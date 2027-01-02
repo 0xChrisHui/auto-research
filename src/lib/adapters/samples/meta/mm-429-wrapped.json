@@ -1,0 +1,21 @@
+{
+  "case": "mm-429-wrapped",
+  "row": "MM-12",
+  "kind": "正例",
+  "expect": "接受：有 error 外层的 429 同样按 Retry-After 重试",
+  "test": "lab · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {
+      "Retry-After": "60"
+    },
+    "body": {
+      "error": {
+        "message": "Output token rate limit exceeded",
+        "type": "rate_limit_error",
+        "param": null,
+        "code": "rate_limit_exceeded"
+      }
+    }
+  }
+}

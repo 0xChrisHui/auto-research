@@ -1,0 +1,15 @@
+{
+  "case": "np-ext-in-public",
+  "row": "NP-06",
+  "kind": "反例",
+  "expect": "拒绝：装在 public 时迁移里写不了 vector(…)",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "pg_extension": [
+      {
+        "extname": "vector",
+        "extnamespace": "public"
+      }
+    ]
+  }
+}

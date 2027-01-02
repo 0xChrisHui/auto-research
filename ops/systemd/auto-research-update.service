@@ -1,0 +1,29 @@
+# 发现 origin/main 的新提交：另起目录安装、冒烟，过了才切换（计划 1.16 第 4 条）。
+[Unit]
+Description=auto-research 版本更新
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ar-collector
+Group=ar-collector
+EnvironmentFile=/home/ar-collector/.config/auto-research/collector.env
+Environment=AR_ENV=production HOME=/home/ar-collector
+ExecStart=/home/ar-collector/current/ops/systemd/update.sh
+TimeoutStartSec=30min
+
+CPUQuota=100%
+MemoryMax=2G
+TasksMax=512
+KillMode=control-group
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=/home/ar-collector
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictSUIDSGID=yes
+SocketBindDeny=any
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK

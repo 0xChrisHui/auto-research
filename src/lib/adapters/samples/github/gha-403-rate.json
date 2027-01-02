@@ -1,0 +1,18 @@
+{
+  "case": "gha-403-rate",
+  "row": "GHA-04",
+  "kind": "正例",
+  "expect": "接受：403 且 remaining=0 当限速，等到 reset",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 403,
+    "headers": {
+      "x-ratelimit-remaining": "0",
+      "x-ratelimit-reset": "1798203600",
+      "x-ratelimit-resource": "core"
+    },
+    "body": {
+      "message": "合成：API rate limit exceeded"
+    }
+  }
+}

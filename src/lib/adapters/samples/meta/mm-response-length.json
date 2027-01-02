@@ -1,0 +1,19 @@
+{
+  "case": "mm-response-length",
+  "row": "MM-04",
+  "kind": "降级例",
+  "expect": "降级：对比里记为该模型失败，不重试换参数",
+  "test": "lab · 适配器解析",
+  "input": {
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"score\": "
+        },
+        "finish_reason": "length"
+      }
+    ]
+  }
+}

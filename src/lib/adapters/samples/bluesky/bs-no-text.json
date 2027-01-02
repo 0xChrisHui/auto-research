@@ -1,0 +1,17 @@
+{
+  "case": "bs-no-text",
+  "row": "BS-04",
+  "kind": "反例",
+  "expect": "拒绝：record.text 缺失则丢弃该条",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "uri": "at://did:plc:example0001/app.bsky.feed.post/rkey0003",
+    "cid": "cid_0003",
+    "author": {
+      "did": "did:plc:example0001",
+      "handle": "user0001.example.com"
+    },
+    "record": {},
+    "indexedAt": "2026-12-26T00:00:00Z"
+  }
+}

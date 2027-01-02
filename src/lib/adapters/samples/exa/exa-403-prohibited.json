@@ -1,0 +1,15 @@
+{
+  "case": "exa-403-prohibited",
+  "row": "EXA-05",
+  "kind": "反例",
+  "expect": "拒绝重试：内容审核拒绝，记运行记录",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 403,
+    "body": {
+      "requestId": "req_0007",
+      "error": "合成",
+      "tag": "PROHIBITED_CONTENT"
+    }
+  }
+}

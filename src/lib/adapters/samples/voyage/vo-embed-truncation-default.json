@@ -1,0 +1,15 @@
+{
+  "case": "vo-embed-truncation-default",
+  "row": "VO-02",
+  "kind": "反例",
+  "expect": "拒绝发送：truncation 必须显式写 false",
+  "test": "library · 适配器解析",
+  "input": {
+    "input": [
+      "合成段落一"
+    ],
+    "model": "voyage-4",
+    "input_type": "document",
+    "output_dimension": 1024
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "case": "gh-bypass-app",
+  "row": "GH-07",
+  "kind": "正例",
+  "expect": "候选接受：机器身份改用 GitHub App 进越过名单（D1 实测后交底座会话定）",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "bypass_actors": [
+      {
+        "actor_type": "Integration",
+        "actor_id": 1000001,
+        "bypass_mode": "pull_request"
+      }
+    ]
+  }
+}

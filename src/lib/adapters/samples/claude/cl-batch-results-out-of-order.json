@@ -1,0 +1,41 @@
+{
+  "case": "cl-batch-results-out-of-order",
+  "row": "CL-09",
+  "kind": "正例",
+  "expect": "接受：按 custom_id 对回，不按行序",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "jsonl": [
+      {
+        "custom_id": "item_0002",
+        "result": {
+          "type": "succeeded",
+          "message": {
+            "stop_reason": "end_turn",
+            "content": [
+              {
+                "type": "text",
+                "text": "B"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "custom_id": "item_0001",
+        "result": {
+          "type": "succeeded",
+          "message": {
+            "stop_reason": "end_turn",
+            "content": [
+              {
+                "type": "text",
+                "text": "A"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

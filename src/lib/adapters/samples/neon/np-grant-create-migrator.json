@@ -1,0 +1,10 @@
+{
+  "case": "np-grant-create-migrator",
+  "row": "NP-05",
+  "kind": "反例",
+  "expect": "拒绝：为装扩展给迁移角色数据库级 CREATE",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "sql": "grant create on database neondb to test_migrator;"
+  }
+}

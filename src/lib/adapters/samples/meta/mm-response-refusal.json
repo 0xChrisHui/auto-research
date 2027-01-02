@@ -1,0 +1,20 @@
+{
+  "case": "mm-response-refusal",
+  "row": "MM-04",
+  "kind": "降级例",
+  "expect": "降级：content 为 null 且有 refusal，记为失败",
+  "test": "lab · 适配器解析",
+  "input": {
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "refusal": "合成拒答"
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  }
+}

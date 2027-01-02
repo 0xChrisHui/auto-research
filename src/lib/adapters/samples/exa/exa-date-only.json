@@ -1,0 +1,12 @@
+{
+  "case": "exa-date-only",
+  "row": "EXA-02",
+  "kind": "正例",
+  "expect": "接受：只到天的时间记\"日期不确定\"",
+  "test": "collect · 适配器解析",
+  "input": {
+    "title": "合成标题",
+    "url": "https://example.com/d",
+    "publishedDate": "2026-12-20T00:00:00.000Z"
+  }
+}

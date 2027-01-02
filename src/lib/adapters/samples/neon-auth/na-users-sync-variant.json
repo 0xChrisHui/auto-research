@@ -1,0 +1,12 @@
+{
+  "case": "na-users-sync-variant",
+  "row": "NA-08",
+  "kind": "反例",
+  "expect": "拒绝：不读 neon_auth.users_sync，维护者 ID 从会话取",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "doc_variant": "API 参考页说用户在 neon_auth.users_sync"
+  },
+  "old_parser": "按 API 参考页去读 users_sync 取维护者",
+  "fixed": "不读写任何 neon_auth 表；首次登录后从会话取一次 user.id 写进配置"
+}

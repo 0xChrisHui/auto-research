@@ -1,0 +1,16 @@
+{
+  "case": "vo-private-before-optout",
+  "row": "VO-15",
+  "kind": "反例",
+  "expect": "拒绝：闸门没开，私有内容不送 Voyage，只建关键词索引",
+  "test": "library · 适配器解析",
+  "input": {
+    "item": {
+      "id": "item_0001",
+      "private": true
+    },
+    "capability_gates": {
+      "voyage_training_off": false
+    }
+  }
+}

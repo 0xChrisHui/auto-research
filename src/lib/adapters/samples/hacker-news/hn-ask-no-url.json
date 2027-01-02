@@ -1,0 +1,24 @@
+{
+  "case": "hn-ask-no-url",
+  "row": "HN-01",
+  "kind": "正例",
+  "expect": "接受：url 为 null 时用 HN 帖子页作出处",
+  "test": "sources · 适配器解析",
+  "input": {
+    "hits": [
+      {
+        "objectID": "10000002",
+        "title": "Ask HN: 合成",
+        "url": null,
+        "story_text": "合成",
+        "created_at_i": 1798200100,
+        "_tags": [
+          "story",
+          "ask_hn"
+        ]
+      }
+    ]
+  },
+  "old_parser": "把 url 当必有字段，Ask HN 帖子被丢掉",
+  "fixed": "出处用 https://news.ycombinator.com/item?id=10000002"
+}

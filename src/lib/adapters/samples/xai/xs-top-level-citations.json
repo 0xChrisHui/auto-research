@@ -1,0 +1,26 @@
+{
+  "case": "xs-top-level-citations",
+  "row": "XS-08",
+  "kind": "反例",
+  "expect": "拒绝拿顶层 citations 当主张出处，只当\"搜到过的来源\"",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "citations": [
+      "https://x.com/user_0003/status/1000000003"
+    ],
+    "output": [
+      {
+        "type": "message",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "合成摘要",
+            "annotations": []
+          }
+        ]
+      }
+    ]
+  },
+  "old_parser": "照 Chat Completions 读顶层 citations 当每条主张的出处",
+  "fixed": "顶层 citations 只记为搜到过的来源；这条摘要按 XS-07 降级为无出处"
+}

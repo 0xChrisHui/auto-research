@@ -1,0 +1,17 @@
+{
+  "case": "rs-restricted-403",
+  "row": "RS-06",
+  "kind": "反例",
+  "expect": "拒绝重试：按 name 判断，提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 403,
+    "body": {
+      "statusCode": 403,
+      "name": "restricted_api_key",
+      "message": "合成"
+    }
+  },
+  "old_parser": "按状态码 403 一律判为 key 无效",
+  "fixed": "按 name 区分 restricted、suspended、缺 User-Agent；任何 401、403 都不重试"
+}

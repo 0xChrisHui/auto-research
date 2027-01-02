@@ -1,0 +1,13 @@
+{
+  "case": "cl-usage-negative",
+  "row": "CL-05",
+  "kind": "反例",
+  "expect": "拒绝按实际结算：output_tokens 不是非负安全整数，记\"用量异常\"",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "usage": {
+      "input_tokens": 1200,
+      "output_tokens": -5
+    }
+  }
+}

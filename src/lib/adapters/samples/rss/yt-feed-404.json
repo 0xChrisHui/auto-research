@@ -1,0 +1,11 @@
+{
+  "case": "yt-feed-404",
+  "row": "RSS-03",
+  "kind": "降级例",
+  "expect": "降级：拿不到 feed，把该频道标\"暂停\"并记录；不改抓频道网页",
+  "test": "feeds · Mock 响应",
+  "input": {
+    "status": 404,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCexample0002"
+  }
+}

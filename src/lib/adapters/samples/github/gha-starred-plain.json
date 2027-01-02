@@ -1,0 +1,16 @@
+{
+  "case": "gha-starred-plain",
+  "row": "GHA-01",
+  "kind": "降级例",
+  "expect": "降级：拿到不带 starred_at 的形状，记\"缺加星时间\"，不拿 repo 的时间顶替",
+  "test": "sources · 适配器解析",
+  "input": [
+    {
+      "full_name": "owner_0001/repo_0002",
+      "html_url": "https://github.com/owner_0001/repo_0002",
+      "pushed_at": "2026-12-19T00:00:00Z"
+    }
+  ],
+  "old_parser": "只按 star+json 读 item.repo，遇到普通形状抛 TypeError",
+  "fixed": "按元素有没有 starred_at 分支"
+}

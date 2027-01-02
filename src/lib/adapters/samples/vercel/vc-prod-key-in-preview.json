@@ -1,0 +1,14 @@
+{
+  "case": "vc-prod-key-in-preview",
+  "row": "VC-01",
+  "kind": "反例",
+  "expect": "拒绝：预览里出现正式 key，/debug 报错并提醒",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "VERCEL_ENV": "preview",
+    "vars_present": [
+      "ANTHROPIC_API_KEY"
+    ],
+    "workspace_header_seen": "wrkspc_prod0001"
+  }
+}

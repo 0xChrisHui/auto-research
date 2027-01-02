@@ -1,0 +1,14 @@
+{
+  "case": "mm-text-400",
+  "row": "MM-10",
+  "kind": "反例",
+  "expect": "拒绝重试：纯文本 400",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 400,
+    "headers": {
+      "content-type": "text/plain"
+    },
+    "body_text": "Bad Request"
+  }
+}

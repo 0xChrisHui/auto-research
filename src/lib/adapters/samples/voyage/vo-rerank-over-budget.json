@@ -1,0 +1,14 @@
+{
+  "case": "vo-rerank-over-budget",
+  "row": "VO-09",
+  "kind": "降级例",
+  "expect": "降级：预估总量 70 万超过 60 万，先把候选从 100 截到 80 篇",
+  "test": "library · 适配器解析",
+  "input": {
+    "query_tokens": 1000,
+    "documents": 100,
+    "document_tokens_total": 600000,
+    "estimated_total": 700000,
+    "limit": 600000
+  }
+}

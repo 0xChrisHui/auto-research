@@ -1,0 +1,13 @@
+{
+  "case": "gha-token-write",
+  "row": "GHA-07",
+  "kind": "反例",
+  "expect": "拒绝：令牌带任何写权限",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "token_permissions": {
+      "starring": "write",
+      "contents": "write"
+    }
+  }
+}

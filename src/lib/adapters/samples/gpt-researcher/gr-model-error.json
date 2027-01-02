@@ -1,0 +1,13 @@
+{
+  "case": "gr-model-error",
+  "row": "GR-04",
+  "kind": "降级例",
+  "expect": "降级：模型调用报错，这场实验算失败，报告里写明原因",
+  "test": "lab · 适配器解析",
+  "input": {
+    "status": 500,
+    "body": {
+      "detail": "合成：model not found"
+    }
+  }
+}

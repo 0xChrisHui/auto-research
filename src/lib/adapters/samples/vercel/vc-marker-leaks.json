@@ -1,0 +1,14 @@
+{
+  "case": "vc-marker-leaks",
+  "row": "VC-02",
+  "kind": "反例",
+  "expect": "拒绝：PR 预览也显示标记，继续用 Mock，不放真实值",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "debug_marker": {
+      "manual-test": "manual-test-only",
+      "pr-preview": "manual-test-only",
+      "integration": "无"
+    }
+  }
+}

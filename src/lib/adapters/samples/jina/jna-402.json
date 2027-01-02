@@ -1,0 +1,16 @@
+{
+  "case": "jna-402",
+  "row": "JNA-05",
+  "kind": "降级例",
+  "expect": "降级：停用 Jina，全部走本地兜底并提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 402,
+    "body": {
+      "code": 402,
+      "status": 40201,
+      "name": "InsufficientBalanceError",
+      "message": "合成"
+    }
+  }
+}

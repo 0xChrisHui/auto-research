@@ -1,0 +1,28 @@
+{
+  "case": "rs-records-verified",
+  "row": "RS-03",
+  "kind": "正例",
+  "expect": "接受：Records 页逐条 Verified 后加 DMARC p=none",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "domain": "mail.example.com",
+    "records": [
+      {
+        "type": "TXT",
+        "name": "send.mail.example.com",
+        "status": "verified"
+      },
+      {
+        "type": "MX",
+        "name": "send.mail.example.com",
+        "status": "verified"
+      },
+      {
+        "type": "TXT",
+        "name": "resend._domainkey.mail.example.com",
+        "status": "verified"
+      }
+    ],
+    "dmarc": "v=DMARC1; p=none"
+  }
+}

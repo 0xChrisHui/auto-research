@@ -1,0 +1,11 @@
+{
+  "case": "gh-host-key-mismatch",
+  "row": "GH-04",
+  "kind": "反例",
+  "expect": "拒绝连接：指纹对不上",
+  "test": "不适用（仓库公开，不配部署密钥）；改成私有仓库时按此核对",
+  "input": {
+    "seen_fingerprint": "SHA256:example0002",
+    "expected_fingerprint": "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"
+  }
+}
