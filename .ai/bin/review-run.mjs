@@ -233,7 +233,7 @@ export function ensureTrustedCopy(io, mainSha) {
   return exportTrustedCopy({ git: (args) => io.git(args), base: trustedBase(io), mainSha, randomHex: (length) => io.randomHex(length) });
 }
 
-// 文本里的本地 import（相对路径）：import … from "./x"、export … from "./x"、import "./x"、import("./x")。
+// 文本里的本地 import（相对路径）：静态引入、再导出、裸引入、动态引入四种写法。这里不写带引号的示例：下面的扫描按全文匹配，注释里的示例也会被当成依赖。
 export function localImports(text) {
   const found = new Set();
   for (const pattern of [/\b(?:import|export)\s[^"'`;]*?\bfrom\s*["']([^"']+)["']/g, /\bimport\s*["']([^"']+)["']/g, /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g]) {
