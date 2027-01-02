@@ -72,7 +72,8 @@
         "docs/decisions/foundation.md",
         "docs/wiring.md",
         "docs/stage0-report.md",
-        "docs/stage0-fixes/20*-*-*-*.md"
+        "docs/stage0-fixes/20*-*-*-*.md",
+        "docs/contract-gaps.md"
       ]
     },
     {
@@ -304,7 +305,8 @@
       "id": "kit",
       "dependsOn": [
         "topics",
-        "access"
+        "access",
+        "member-sites"
       ],
       "writablePaths": [
         "src/features/kit/**",
