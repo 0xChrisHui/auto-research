@@ -5,8 +5,11 @@ const scalar = new Map([
   ["timestamp with time zone", "string"], ["timestamp without time zone", "string"],
   ["date", "string"], ["boolean", "boolean"], ["integer", "number"], ["smallint", "number"],
   ["bigint", "number"], ["numeric", "number"], ["real", "number"], ["double precision", "number"],
-  ["json", "Json"], ["jsonb", "Json"], ["bytea", "string"],
+  ["json", "Json"], ["jsonb", "Json"], ["bytea", "string"], ["tsvector", "string"],
 ]);
+
+// Extension types (data_type USER-DEFINED), told apart by udt_name: pgvector's types travel as their text form.
+const userDefined = new Map([["vector", "string"], ["halfvec", "string"], ["sparsevec", "string"]]);
 
 // The element type of an array column, by `udt_name` (`information_schema` reports every array column as data_type ARRAY, with the element type's internal name prefixed by an underscore).
 // Same sixteen types as `scalar`. Multi-dimensional arrays are reported the same way and come out one-dimensional.
@@ -43,7 +46,7 @@ export async function schemaTypes(client, schema) {
           const element = arrayElement.get(column.udt_name);
           type = element ? element + "[]" : undefined;
         } else {
-          type = scalar.get(column.data_type);
+          type = column.data_type === "USER-DEFINED" ? userDefined.get(column.udt_name) : scalar.get(column.data_type);
         }
         if (!type) throw new Error("Add the column type to the trusted type generator");
         const nullable = column.is_nullable === "YES";
