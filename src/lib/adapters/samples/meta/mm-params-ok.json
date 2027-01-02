@@ -1,0 +1,32 @@
+{
+  "case": "mm-params-ok",
+  "row": "MM-03",
+  "kind": "正例",
+  "expect": "接受：显式 reasoning_effort 和 max_completion_tokens，三方同一份 schema",
+  "test": "lab · 适配器解析",
+  "input": {
+    "model": "muse-ember-1.1",
+    "store": false,
+    "reasoning_effort": "medium",
+    "max_completion_tokens": 2000,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "triage_0001",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "score": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "score"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

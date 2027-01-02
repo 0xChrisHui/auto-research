@@ -1,0 +1,12 @@
+{
+  "case": "gr-cost-not-for-settlement",
+  "row": "GR-06",
+  "kind": "反例",
+  "expect": "拒绝用 research_costs 结算：按预留额全部扣掉，或以 Anthropic 用量为准",
+  "test": "lab · 适配器解析",
+  "input": {
+    "reserve_micro_usd": 2000000,
+    "research_costs_usd": 0.12,
+    "MAX_RESEARCH_COST": 1
+  }
+}

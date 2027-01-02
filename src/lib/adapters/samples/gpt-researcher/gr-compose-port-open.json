@@ -1,0 +1,17 @@
+{
+  "case": "gr-compose-port-open",
+  "row": "GR-02",
+  "kind": "反例",
+  "expect": "拒绝：端口开到所有网卡（接口没有鉴权）",
+  "test": "lab · 适配器解析",
+  "input": {
+    "services": {
+      "gpt-researcher": {
+        "ports": [
+          "8000:8000"
+        ],
+        "restart": "always"
+      }
+    }
+  }
+}

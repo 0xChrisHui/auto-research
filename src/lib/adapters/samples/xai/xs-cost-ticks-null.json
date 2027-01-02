@@ -1,0 +1,18 @@
+{
+  "case": "xs-cost-ticks-null",
+  "row": "XS-11",
+  "kind": "正例",
+  "expect": "接受：tick 为 null 时用帖子数、账号数和 token 自算",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "usage": {
+      "cost_in_usd_ticks": null,
+      "input_tokens": 3000,
+      "output_tokens": 500,
+      "server_side_tool_usage_details": {
+        "x_posts_fetched": 10,
+        "x_users_fetched": 0
+      }
+    }
+  }
+}

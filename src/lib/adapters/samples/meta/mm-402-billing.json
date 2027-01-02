@@ -1,0 +1,18 @@
+{
+  "case": "mm-402-billing",
+  "row": "MM-09",
+  "kind": "反例",
+  "expect": "拒绝：不重试，这场实验记\"未完成：候选模型付款问题\"",
+  "test": "lab · Mock 响应",
+  "input": {
+    "status": 402,
+    "body": {
+      "error": {
+        "message": "Billing account issue. Please check your account status.",
+        "type": "billing_error",
+        "param": null,
+        "code": "billing_not_configured"
+      }
+    }
+  }
+}

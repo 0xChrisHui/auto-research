@@ -1,0 +1,10 @@
+{
+  "case": "vc-standard-protection",
+  "row": "VC-06",
+  "kind": "正例",
+  "expect": "接受：Standard Protection，生产域名公开、靠应用鉴权",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "deployment_protection": "standard"
+  }
+}

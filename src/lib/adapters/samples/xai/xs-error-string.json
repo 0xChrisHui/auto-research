@@ -1,0 +1,18 @@
+{
+  "case": "xs-error-string",
+  "row": "XS-12",
+  "kind": "反例",
+  "expect": "拒绝：401 停用 X，提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 401,
+    "headers": {
+      "x-request-id": "req_0002"
+    },
+    "body": {
+      "error": "合成：Incorrect API key provided"
+    }
+  },
+  "old_parser": "只认 error.message 的旧解析拿到 undefined，日志里没有原因",
+  "fixed": "错误体两种都认：字符串 error 也取出原因"
+}

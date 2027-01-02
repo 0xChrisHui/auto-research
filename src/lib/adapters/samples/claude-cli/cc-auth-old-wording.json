@@ -1,0 +1,19 @@
+{
+  "case": "cc-auth-old-wording",
+  "row": "CC-06",
+  "kind": "反例",
+  "expect": "拒绝：旧版本写法也认作 auth_failed",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "exit_code": 1,
+    "stdout": {
+      "type": "result",
+      "subtype": "success",
+      "is_error": true,
+      "result": "Your account does not have access to Claude. Please login again or contact your administrator.",
+      "session_id": "sess_0008"
+    }
+  },
+  "old_parser": "只认 Failed to authenticate 开头，旧写法当成 other，第二天又重试",
+  "fixed": "两种写法都是 auth_failed，停到你点恢复"
+}

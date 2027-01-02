@@ -1,0 +1,11 @@
+{
+  "case": "mm-params-max-output-tokens",
+  "row": "MM-03",
+  "kind": "反例",
+  "expect": "拒绝发送：max_output_tokens 会被拒",
+  "test": "lab · 适配器解析",
+  "input": {
+    "model": "muse-ember-1.1",
+    "max_output_tokens": 2000
+  }
+}

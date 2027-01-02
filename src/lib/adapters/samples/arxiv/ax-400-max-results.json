@@ -1,0 +1,11 @@
+{
+  "case": "ax-400-max-results",
+  "row": "AX-02",
+  "kind": "反例",
+  "expect": "拒绝：max_results 超 30000 返回 400",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 400,
+    "request": "max_results=40000"
+  }
+}

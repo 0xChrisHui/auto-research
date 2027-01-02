@@ -1,0 +1,11 @@
+{
+  "case": "gm-model-version-diff",
+  "row": "GM-10",
+  "kind": "正例",
+  "expect": "接受内容，记进运行记录",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "config_model": "gemini-helium",
+    "modelVersion": "gemini-3.6-flash"
+  }
+}

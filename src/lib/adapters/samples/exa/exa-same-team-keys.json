@@ -1,0 +1,21 @@
+{
+  "case": "exa-same-team-keys",
+  "row": "EXA-07",
+  "kind": "正例",
+  "expect": "接受：测试、正式 key 在同一团队，共享额度与 QPS；预算按团队额度控制（CR-003）",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "team": "team_0001",
+    "keys": [
+      {
+        "name": "auto-research-test",
+        "budget_usd": 5
+      },
+      {
+        "name": "auto-research-prod",
+        "budget_usd": 10
+      }
+    ],
+    "auto_recharge": false
+  }
+}

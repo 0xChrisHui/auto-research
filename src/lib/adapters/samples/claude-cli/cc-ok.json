@@ -1,0 +1,30 @@
+{
+  "case": "cc-ok",
+  "row": "CC-03",
+  "kind": "正例",
+  "expect": "接受：is_error 为假且有 structured_output",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "exit_code": 0,
+    "stdout": {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "result": "",
+      "session_id": "sess_0001",
+      "total_cost_usd": 0.0123,
+      "usage": {
+        "input_tokens": 1200,
+        "output_tokens": 300
+      },
+      "structured_output": {
+        "items": [
+          {
+            "id": "item_0001",
+            "score": 4
+          }
+        ]
+      }
+    }
+  }
+}

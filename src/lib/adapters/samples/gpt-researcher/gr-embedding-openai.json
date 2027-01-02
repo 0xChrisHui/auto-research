@@ -1,0 +1,12 @@
+{
+  "case": "gr-embedding-openai",
+  "row": "GR-07",
+  "kind": "反例",
+  "expect": "拒绝：默认 openai 嵌入且没有 key",
+  "test": "lab · 适配器解析",
+  "input": {
+    "env": {
+      "EMBEDDING": "openai:text-embedding-3-small"
+    }
+  }
+}

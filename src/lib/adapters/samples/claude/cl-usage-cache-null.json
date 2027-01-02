@@ -1,0 +1,20 @@
+{
+  "case": "cl-usage-cache-null",
+  "row": "CL-05",
+  "kind": "正例",
+  "expect": "接受：null 的缓存字段按 0，结算 1200 输入、300 输出",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "usage": {
+      "input_tokens": 1200,
+      "output_tokens": 300,
+      "cache_creation_input_tokens": null,
+      "cache_read_input_tokens": null,
+      "cache_creation": null,
+      "service_tier": "batch",
+      "server_tool_use": null
+    }
+  },
+  "old_parser": "把缓存字段当 number 直接相加，得到 NaN 后账本写不进去",
+  "fixed": "null 按 0，总输入 1200"
+}

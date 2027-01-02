@@ -1,0 +1,16 @@
+{
+  "case": "jna-content-missing",
+  "row": "JNA-01",
+  "kind": "降级例",
+  "expect": "降级：data.content 缺失按失败处理，走本地 Readability",
+  "test": "collect · 适配器解析",
+  "input": {
+    "code": 200,
+    "status": 20000,
+    "data": {
+      "url": "https://example.com/b"
+    }
+  },
+  "old_parser": "只把 data.content 当字符串读，写入空正文",
+  "fixed": "content 缺失或为空判失败，走兜底"
+}

@@ -1,0 +1,17 @@
+{
+  "case": "gr-request-tone",
+  "row": "GR-03",
+  "kind": "反例",
+  "expect": "拒绝发送：tone 不是 Tone 枚举里的名字（服务端会 KeyError）",
+  "test": "lab · 适配器解析",
+  "input": {
+    "task": "合成问题",
+    "report_type": "research_report",
+    "report_source": "web",
+    "tone": "objective",
+    "repo_name": "",
+    "branch_name": "",
+    "headers": {},
+    "generate_in_background": false
+  }
+}

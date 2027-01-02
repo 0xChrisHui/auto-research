@@ -1,0 +1,47 @@
+{
+  "case": "gh-rules-integration",
+  "row": "GH-06",
+  "kind": "正例",
+  "expect": "接受：integration 的规则齐全，strict 关闭",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "name": "integration",
+    "rules": [
+      {
+        "type": "deletion"
+      },
+      {
+        "type": "non_fast_forward"
+      },
+      {
+        "type": "pull_request",
+        "parameters": {
+          "required_approving_review_count": 0,
+          "allowed_merge_methods": [
+            "squash"
+          ]
+        }
+      },
+      {
+        "type": "required_status_checks",
+        "parameters": {
+          "strict_required_status_checks_policy": false,
+          "required_status_checks": [
+            {
+              "context": "verify"
+            },
+            {
+              "context": "guard"
+            },
+            {
+              "context": "e2e"
+            },
+            {
+              "context": "Vercel"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

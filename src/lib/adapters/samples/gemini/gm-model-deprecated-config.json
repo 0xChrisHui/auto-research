@@ -1,0 +1,11 @@
+{
+  "case": "gm-model-deprecated-config",
+  "row": "GM-19",
+  "kind": "反例",
+  "expect": "拒绝启动：配置里的模型有停用日期",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "config_model": "gemini-3.1-flash-lite",
+    "deprecation_date": "2027-05-07"
+  }
+}

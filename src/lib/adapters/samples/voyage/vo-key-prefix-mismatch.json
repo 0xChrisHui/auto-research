@@ -1,0 +1,15 @@
+{
+  "case": "vo-key-prefix-mismatch",
+  "row": "VO-01",
+  "kind": "反例",
+  "expect": "拒绝启动：入口和 key 前缀不配套",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "config": {
+      "base_url": "https://api.voyageai.com/v1",
+      "key": "al-eu-example-0001"
+    }
+  },
+  "old_parser": "照 SDK 0.6.1 按 al- 前缀自动改走 ai.mongodb.com，还把限区域 key 送到不分区的地址",
+  "fixed": "不按前缀改路由，启动时就拒绝并提示改配置"
+}

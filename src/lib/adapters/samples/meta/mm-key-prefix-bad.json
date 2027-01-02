@@ -1,0 +1,10 @@
+{
+  "case": "mm-key-prefix-bad",
+  "row": "MM-01",
+  "kind": "反例",
+  "expect": "拒绝启动：key 不以 LLM_ 开头",
+  "test": "lab · 适配器解析",
+  "input": {
+    "META_API_KEY_prefix": "example_"
+  }
+}

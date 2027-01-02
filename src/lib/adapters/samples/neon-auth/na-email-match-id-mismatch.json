@@ -1,0 +1,19 @@
+{
+  "case": "na-email-match-id-mismatch",
+  "row": "NA-04",
+  "kind": "反例",
+  "expect": "拒绝：邮箱相同但 ID 不同，返回 403",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "session": {
+      "user": {
+        "id": "user_0003",
+        "email": "maintainer@example.com"
+      }
+    },
+    "MAINTAINER_USER_ID": "user_0001",
+    "maintainer_email": "maintainer@example.com"
+  },
+  "old_parser": "按邮箱字符串比对就放行",
+  "fixed": "只按 user.id 比对"
+}

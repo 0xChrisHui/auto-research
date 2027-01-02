@@ -1,0 +1,13 @@
+{
+  "case": "gm-tokens-263",
+  "row": "GM-08",
+  "kind": "反例",
+  "expect": "不采用每秒 263：仍按每秒 300 预留",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "doc_variant": "tokens 页每秒 263",
+    "video_seconds": 600
+  },
+  "old_parser": "按 tokens 页每秒 263 预留，高分辨率时低估",
+  "fixed": "预留 600 × 300 = 180000 token"
+}

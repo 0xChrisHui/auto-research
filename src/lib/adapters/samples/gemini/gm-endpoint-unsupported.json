@@ -1,0 +1,17 @@
+{
+  "case": "gm-endpoint-unsupported",
+  "row": "GM-04",
+  "kind": "降级例",
+  "expect": "降级：只收标题和简介，提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": 404,
+        "message": "合成：generateContent is not supported for this model",
+        "status": "NOT_FOUND"
+      }
+    }
+  }
+}

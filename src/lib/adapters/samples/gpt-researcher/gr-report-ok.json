@@ -1,0 +1,26 @@
+{
+  "case": "gr-report-ok",
+  "row": "GR-03",
+  "kind": "正例",
+  "expect": "接受：HTTP 200 且 report 是字符串",
+  "test": "lab · 适配器解析",
+  "input": {
+    "status": 200,
+    "body": {
+      "research_id": "task_0001",
+      "research_information": {
+        "source_urls": [
+          "https://example.com/a"
+        ],
+        "research_costs": 0.12,
+        "visited_urls": [
+          "https://example.com/a"
+        ],
+        "research_images": []
+      },
+      "report": "# 合成报告",
+      "docx_path": "outputs/task_0001.docx",
+      "pdf_path": "outputs/task_0001.pdf"
+    }
+  }
+}

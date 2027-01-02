@@ -1,0 +1,25 @@
+{
+  "case": "cl-batch-stream-param",
+  "row": "CL-08",
+  "kind": "反例",
+  "expect": "拒绝发送：批次 params 里不许 stream、speed、fallbacks",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "requests": [
+      {
+        "custom_id": "item_0001",
+        "params": {
+          "model": "claude-haiku-5-5",
+          "max_tokens": 500,
+          "stream": true,
+          "messages": [
+            {
+              "role": "user",
+              "content": "合成"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -62,3 +62,16 @@ gh repo create <新项目名> --template <模板仓库所有者>/auto-dev-for-no
 ## 不在这里的
 
 本机工具不在模板里：开跑前体检 `preflight`、建项目工具 `new-project` 和模板发布工具在源仓库 `auto-dev-for-novice`（和模板仓库同一个所有者）的 `tools/` 下，都是可选的。没有它们也能走完全流程：建项目用 GitHub 的 Use this template，开发方式到 C2 末尾定（运行 `set-executor.mjs`），体检照手册 D1 门禁和 F1 离开前的清单逐条人工核对。接入清单的校验、生成和排程脚本例外，它们随模板放在 `.ai/bin/`。模板里不含任何令牌、登录态或个人信息。
+
+## 本地运行
+
+要先装：Node 24（24.13 以上）。pnpm 用 Node 自带的 Corepack 取 `package.json` 里锁定的版本，不用另装。
+
+1. 装依赖：`corepack pnpm install --frozen-lockfile`
+2. 环境变量：在项目根目录放 `.env.local`（不入库），至少填 `DATABASE_URL`、`WORKER_DATABASE_URL`、`ADAPTER_MODE`、`AUTH_ADAPTER`、`MAINTAINER_USER_ID`、`ALERT_RECIPIENTS`；跑端到端测试再加 `E2E_FIXTURE_TOKEN`、`E2E_FIXTURES_ENABLED`。全部名字和说明见 `.env.example`。
+3. 检查环境文件：`node scripts/check-stage0.mjs --env-file .env.local`
+4. 启动：`corepack pnpm dev`，打开 `http://localhost:3000`。
+5. 测试与检查：`corepack pnpm verify`（类型、规则、离线测试、验收资产）；端到端测试 `corepack pnpm e2e`（要先有测试库和浏览器：`corepack pnpm exec playwright install chromium`）；密钥扫描 `corepack pnpm secrets`。
+6. 后台任务：`corepack pnpm runner tick --host local`。
+
+数据库结构只经 `db/migrations/` 和 GitHub 上的迁移工作流改，不在本机手工改共享库。

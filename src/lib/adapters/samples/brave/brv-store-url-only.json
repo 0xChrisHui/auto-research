@@ -1,0 +1,17 @@
+{
+  "case": "brv-store-url-only",
+  "row": "BRV-06",
+  "kind": "正例",
+  "expect": "接受：只把 URL 当线索，正文由 Jina 或本地抽取",
+  "test": "collect · 适配器解析",
+  "input": {
+    "brave_result": {
+      "title": "合成标题",
+      "url": "https://example.com/a",
+      "description": "合成摘要"
+    },
+    "expected_stored": {
+      "url": "https://example.com/a"
+    }
+  }
+}

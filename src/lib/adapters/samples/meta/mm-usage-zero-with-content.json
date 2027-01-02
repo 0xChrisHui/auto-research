@@ -1,0 +1,26 @@
+{
+  "case": "mm-usage-zero-with-content",
+  "row": "MM-05",
+  "kind": "反例",
+  "expect": "拒绝按实际结算：正文不为空而 token 数为 0",
+  "test": "lab · 适配器解析",
+  "input": {
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "合成正文"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    }
+  },
+  "old_parser": "按文档\"默认 0\"直接记 0 美元",
+  "fixed": "判为用量异常，按预留额记账"
+}

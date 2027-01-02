@@ -1,0 +1,35 @@
+{
+  "case": "exa-contents-partial",
+  "row": "EXA-04",
+  "kind": "降级例",
+  "expect": "降级：失败的那条交给 Jina，再不行用本地 Readability",
+  "test": "collect · 适配器解析",
+  "input": {
+    "status": 200,
+    "body": {
+      "results": [
+        {
+          "url": "https://example.com/f",
+          "text": "合成正文"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "https://example.com/f",
+          "status": "success",
+          "source": "cached"
+        },
+        {
+          "id": "https://example.com/g",
+          "status": "error",
+          "error": {
+            "tag": "CRAWL_NOT_FOUND",
+            "httpStatusCode": 404
+          }
+        }
+      ]
+    }
+  },
+  "old_parser": "整体 HTTP 200 就当全部成功，g 被记成空正文",
+  "fixed": "逐条看 statuses，g 走兜底"
+}

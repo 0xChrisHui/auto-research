@@ -1,0 +1,13 @@
+{
+  "case": "xs-base-url-config",
+  "row": "XS-02",
+  "kind": "正例",
+  "expect": "接受：只用配置里写死的入口",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "config_base_url": "https://api.grok.com/v1",
+    "sdk_default_base_url": "https://api.x.ai/v1"
+  },
+  "old_parser": "依赖 SDK 默认入口的旧客户端会打到配置以外的域名",
+  "fixed": "请求地址一律取配置，得 https://api.grok.com/v1/responses"
+}

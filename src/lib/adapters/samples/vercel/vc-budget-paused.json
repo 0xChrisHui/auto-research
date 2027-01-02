@@ -1,0 +1,13 @@
+{
+  "case": "vc-budget-paused",
+  "row": "VC-04",
+  "kind": "降级例",
+  "expect": "降级：工作台不能用，提醒走邮件，采集器照常；等你手动恢复",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 503,
+    "headers": {
+      "x-vercel-error": "DEPLOYMENT_PAUSED"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "case": "gha-incomplete",
+  "row": "GHA-03",
+  "kind": "降级例",
+  "expect": "降级：incomplete_results 为 true 照收，记\"不完整\"",
+  "test": "sources · 适配器解析",
+  "input": {
+    "total_count": 1200,
+    "incomplete_results": true,
+    "items": [
+      {
+        "full_name": "owner_0002/repo_0003"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "case": "pw-login-wall-200",
+  "row": "PW-04",
+  "kind": "降级例",
+  "expect": "降级：判为\"需要重新登录\"，只暂停这个站点，提醒一次",
+  "test": "member-sites · 适配器解析",
+  "input": {
+    "status": 200,
+    "final_url": "https://members.example.com/login?next=/feed",
+    "logged_in_marker_found": false
+  },
+  "old_parser": "按 HTTP 200 当成功，把登录墙页面当正文入库",
+  "fixed": "跳到登录页或找不到标记就判为失效，不入库"
+}

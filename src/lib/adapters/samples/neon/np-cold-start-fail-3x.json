@@ -1,0 +1,26 @@
+{
+  "case": "np-cold-start-fail-3x",
+  "row": "NP-03",
+  "kind": "降级例",
+  "expect": "降级：超过重试上限按\"数据库连不上\"处理，停整个采集器并提醒",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "attempts": [
+      {
+        "error": {
+          "message": "Couldn't connect to compute node"
+        }
+      },
+      {
+        "error": {
+          "message": "Couldn't connect to compute node"
+        }
+      },
+      {
+        "error": {
+          "message": "Couldn't connect to compute node"
+        }
+      }
+    ]
+  }
+}

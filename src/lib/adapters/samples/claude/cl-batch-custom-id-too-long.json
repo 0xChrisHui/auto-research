@@ -1,0 +1,11 @@
+{
+  "case": "cl-batch-custom-id-too-long",
+  "row": "CL-08",
+  "kind": "正例",
+  "expect": "接受：资料 ID 超过 64 个字符时改用哈希作 custom_id，并在库里记映射",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "item_id_length": 70,
+    "custom_id_pattern": "^[a-zA-Z0-9_-]{1,64}$"
+  }
+}

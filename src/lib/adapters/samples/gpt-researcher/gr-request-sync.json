@@ -1,0 +1,17 @@
+{
+  "case": "gr-request-sync",
+  "row": "GR-03",
+  "kind": "正例",
+  "expect": "接受：同步模式，repo_name、branch_name 传空字符串",
+  "test": "lab · 适配器解析",
+  "input": {
+    "task": "合成问题",
+    "report_type": "research_report",
+    "report_source": "web",
+    "tone": "Objective",
+    "repo_name": "",
+    "branch_name": "",
+    "headers": {},
+    "generate_in_background": false
+  }
+}

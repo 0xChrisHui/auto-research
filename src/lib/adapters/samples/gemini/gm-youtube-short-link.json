@@ -1,0 +1,11 @@
+{
+  "case": "gm-youtube-short-link",
+  "row": "GM-02",
+  "kind": "正例",
+  "expect": "接受：youtu.be 短链先规范化成 watch?v= 形式再发",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "input_url": "https://youtu.be/AAAAAAAAAA1",
+    "expected_file_uri": "https://www.youtube.com/watch?v=AAAAAAAAAA1"
+  }
+}

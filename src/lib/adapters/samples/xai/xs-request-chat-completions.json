@@ -1,0 +1,19 @@
+{
+  "case": "xs-request-chat-completions",
+  "row": "XS-03",
+  "kind": "反例",
+  "expect": "拒绝发送：不用 Chat Completions",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "url": "https://api.grok.com/v1/chat/completions",
+    "body": {
+      "model": "grok-4.7",
+      "messages": [
+        {
+          "role": "user",
+          "content": "合成"
+        }
+      ]
+    }
+  }
+}

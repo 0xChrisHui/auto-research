@@ -1,0 +1,15 @@
+{
+  "case": "oa-key-not-activated",
+  "row": "OA-01",
+  "kind": "反例",
+  "expect": "拒绝：key 没激活，停用 OpenAlex 并提醒你点激活邮件",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 403,
+    "body": {
+      "error": "Forbidden",
+      "message": "合成：API key not activated",
+      "reason": "key_not_activated"
+    }
+  }
+}

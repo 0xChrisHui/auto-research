@@ -1,0 +1,21 @@
+{
+  "case": "mm-503-retry",
+  "row": "MM-10",
+  "kind": "正例",
+  "expect": "接受：按 Retry-After 60 秒重试，最多 3 次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 503,
+    "headers": {
+      "Retry-After": "60"
+    },
+    "body": {
+      "error": {
+        "message": "合成",
+        "type": "server_error",
+        "param": null,
+        "code": "service_overloaded"
+      }
+    }
+  }
+}

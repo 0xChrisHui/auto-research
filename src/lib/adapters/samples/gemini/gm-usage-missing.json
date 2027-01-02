@@ -1,0 +1,22 @@
+{
+  "case": "gm-usage-missing",
+  "row": "GM-10",
+  "kind": "反例",
+  "expect": "拒绝按实际结算：按预留额记账",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "合成正文"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ]
+  }
+}

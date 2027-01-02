@@ -1,0 +1,20 @@
+{
+  "case": "mm-429-no-wrapper",
+  "row": "MM-12",
+  "kind": "正例",
+  "expect": "接受：没有 error 外层也认，等 15 秒重试，最多 3 次",
+  "test": "lab · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {
+      "Retry-After": "15"
+    },
+    "body": {
+      "message": "Rate limit exceeded. Please retry after 15 seconds.",
+      "type": "rate_limit_error",
+      "code": "rate_limit_exceeded"
+    }
+  },
+  "old_parser": "只认 {error:{...}} 外层的旧解析拿不到 code，当未知错误不重试",
+  "fixed": "两种外形都认，按 Retry-After 等待"
+}

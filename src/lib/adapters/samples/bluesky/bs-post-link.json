@@ -1,0 +1,11 @@
+{
+  "case": "bs-post-link",
+  "row": "BS-04",
+  "kind": "正例",
+  "expect": "接受：出处用 DID 和 rkey 拼，不用 handle",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "uri": "at://did:plc:example0001/app.bsky.feed.post/rkey0001",
+    "expected_link": "https://bsky.app/profile/did:plc:example0001/post/rkey0001"
+  }
+}

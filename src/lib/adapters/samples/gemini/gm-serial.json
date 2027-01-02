@@ -1,0 +1,14 @@
+{
+  "case": "gm-serial",
+  "row": "GM-13",
+  "kind": "正例",
+  "expect": "接受：一次一个视频，串行跑",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "queue": [
+      "video_0001",
+      "video_0002"
+    ],
+    "concurrency": 1
+  }
+}

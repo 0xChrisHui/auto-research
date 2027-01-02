@@ -1,0 +1,19 @@
+{
+  "case": "gm-shared-billing-limit",
+  "row": "GM-14",
+  "kind": "正例",
+  "expect": "接受：两个项目挂同一计费账号时按共用一份限额排速",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "projects": [
+      {
+        "name": "auto-research-test",
+        "billing_account": "billing_0001"
+      },
+      {
+        "name": "auto-research-prod",
+        "billing_account": "billing_0001"
+      }
+    ]
+  }
+}

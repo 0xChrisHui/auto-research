@@ -1,0 +1,16 @@
+{
+  "case": "gm-reserve-300-per-sec",
+  "row": "GM-07",
+  "kind": "正例",
+  "expect": "接受：600 秒视频按 180000 token 预留，按 usageMetadata 的 61000 结算",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "video_seconds": 600,
+    "reserve_tokens_per_second": 300,
+    "usageMetadata": {
+      "promptTokenCount": 61000,
+      "candidatesTokenCount": 800,
+      "totalTokenCount": 61800
+    }
+  }
+}

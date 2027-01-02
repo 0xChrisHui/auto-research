@@ -1,0 +1,18 @@
+{
+  "case": "na-session-error",
+  "row": "NA-05",
+  "kind": "反例",
+  "expect": "拒绝：上游网络出错，一律当未登录，不放行",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "data": null,
+    "error": {
+      "message": "合成：fetch failed",
+      "status": 0,
+      "statusText": "",
+      "code": "ECONNRESET"
+    }
+  },
+  "old_parser": "只检查 data.user，data 为 null 时抛 TypeError 或走到放行分支",
+  "fixed": "error 不为空就当未登录"
+}

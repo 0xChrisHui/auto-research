@@ -1,0 +1,21 @@
+{
+  "case": "gm-static-low-res",
+  "row": "GM-05",
+  "kind": "正例",
+  "expect": "接受：显式 STATIC 加低分辨率，长视频截到上限内",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "part": {
+      "file_data": {
+        "file_uri": "https://www.youtube.com/watch?v=AAAAAAAAAA1"
+      },
+      "video_metadata": {
+        "end_offset": "1500s"
+      },
+      "media_processing": "STATIC"
+    },
+    "generation_config": {
+      "media_resolution": "MEDIA_RESOLUTION_LOW"
+    }
+  }
+}

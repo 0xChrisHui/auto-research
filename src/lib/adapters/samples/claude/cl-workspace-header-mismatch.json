@@ -1,0 +1,17 @@
+{
+  "case": "cl-workspace-header-mismatch",
+  "row": "CL-01",
+  "kind": "反例",
+  "expect": "拒绝：停用 Claude 能力并提醒一次，不按能调通放行",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "status": 200,
+    "headers": {
+      "anthropic-workspace-id": "wrkspc_prod0001",
+      "request-id": "req_0002"
+    },
+    "config": {
+      "workspace_id": "wrkspc_test0001"
+    }
+  }
+}

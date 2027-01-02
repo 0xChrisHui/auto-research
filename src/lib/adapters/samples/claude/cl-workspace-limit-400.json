@@ -1,0 +1,20 @@
+{
+  "case": "cl-workspace-limit-400",
+  "row": "CL-13",
+  "kind": "反例",
+  "expect": "拒绝重试：停 Claude 调用，提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 400,
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "invalid_request_error",
+        "message": "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC."
+      },
+      "request_id": "req_0011"
+    }
+  },
+  "old_parser": "只看状态码 400 当普通参数错误，下一轮照样发",
+  "fixed": "按 message 前缀识别为工作区上限，本周期停用"
+}

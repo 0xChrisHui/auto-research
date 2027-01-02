@@ -1,0 +1,28 @@
+{
+  "case": "hn-hit-ok",
+  "row": "HN-01",
+  "kind": "正例",
+  "expect": "接受：objectID 作主键",
+  "test": "sources · 适配器解析",
+  "input": {
+    "hits": [
+      {
+        "objectID": "10000001",
+        "title": "合成标题",
+        "url": "https://example.com/a",
+        "author": "user_0001",
+        "points": 10,
+        "num_comments": 2,
+        "created_at_i": 1798200000,
+        "_tags": [
+          "story",
+          "author_user_0001"
+        ]
+      }
+    ],
+    "page": 0,
+    "nbHits": 1,
+    "nbPages": 1,
+    "hitsPerPage": 20
+  }
+}

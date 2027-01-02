@@ -1,0 +1,14 @@
+{
+  "case": "rss-no-guid-no-link",
+  "row": "RSS-01",
+  "kind": "正例",
+  "expect": "接受：guid、link 都没有时用标题加日期的指纹",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "item": {
+      "title": "合成标题",
+      "description": "合成",
+      "pubDate": "Sun, 20 Dec 2026 08:00:00 GMT"
+    }
+  }
+}

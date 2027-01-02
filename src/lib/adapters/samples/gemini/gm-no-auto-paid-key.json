@@ -1,0 +1,14 @@
+{
+  "case": "gm-no-auto-paid-key",
+  "row": "GM-15",
+  "kind": "反例",
+  "expect": "拒绝自动切到付费 key",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "free_quota_exhausted": true,
+    "paid_key_configured": true,
+    "config": {
+      "gemini_tier": "free"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "case": "vc-upload-413",
+  "row": "VC-03",
+  "kind": "反例",
+  "expect": "拒绝：单个请求体超过 4.5 MB，前端先拒绝并提示",
+  "test": "library · Mock 响应",
+  "input": {
+    "status": 413,
+    "headers": {
+      "x-vercel-error": "FUNCTION_PAYLOAD_TOO_LARGE"
+    },
+    "request_bytes": 5242880
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "case": "gr-zero-sources",
+  "row": "GR-05",
+  "kind": "降级例",
+  "expect": "降级：来源数 0，判为\"无效：没有来源\"，不算我们赢",
+  "test": "lab · 适配器解析",
+  "input": {
+    "status": 200,
+    "body": {
+      "research_id": "task_0002",
+      "research_information": {
+        "source_urls": [],
+        "research_costs": 0.03,
+        "visited_urls": [],
+        "research_images": []
+      },
+      "report": "# 合成报告"
+    }
+  },
+  "old_parser": "有 report 就记完成",
+  "fixed": "source_urls 为空记无效"
+}

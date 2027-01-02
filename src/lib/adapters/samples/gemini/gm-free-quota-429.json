@@ -1,0 +1,17 @@
+{
+  "case": "gm-free-quota-429",
+  "row": "GM-15",
+  "kind": "降级例",
+  "expect": "降级：免费额度用完只收标题和简介，第二天补",
+  "test": "feeds · Mock 响应",
+  "input": {
+    "status": 429,
+    "body": {
+      "error": {
+        "code": 429,
+        "message": "合成：You exceeded your current quota",
+        "status": "RESOURCE_EXHAUSTED"
+      }
+    }
+  }
+}

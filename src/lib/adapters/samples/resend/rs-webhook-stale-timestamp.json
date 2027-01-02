@@ -1,0 +1,15 @@
+{
+  "case": "rs-webhook-stale-timestamp",
+  "row": "RS-08",
+  "kind": "反例",
+  "expect": "拒绝：时间戳超出前后 300 秒",
+  "test": "foundation · 回调验签",
+  "input": {
+    "headers": {
+      "svix-id": "msg_0002",
+      "svix-timestamp": "1798199500",
+      "svix-signature": "v1,ZmFrZQ=="
+    },
+    "now": 1798200000
+  }
+}

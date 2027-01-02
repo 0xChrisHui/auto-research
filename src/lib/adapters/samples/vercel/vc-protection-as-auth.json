@@ -1,0 +1,14 @@
+{
+  "case": "vc-protection-as-auth",
+  "row": "VC-06",
+  "kind": "反例",
+  "expect": "拒绝：不把部署保护当应用鉴权；/api/v1 没有令牌返回 401",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "request": {
+      "path": "/api/v1/search",
+      "headers": {}
+    },
+    "expected_status": 401
+  }
+}

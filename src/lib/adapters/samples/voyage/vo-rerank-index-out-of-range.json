@@ -1,0 +1,20 @@
+{
+  "case": "vo-rerank-index-out-of-range",
+  "row": "VO-10",
+  "kind": "降级例",
+  "expect": "降级：index 越界，用原顺序",
+  "test": "library · 适配器解析",
+  "input": {
+    "documents": 2,
+    "response": {
+      "object": "list",
+      "data": [
+        {
+          "relevance_score": 0.9,
+          "index": 5
+        }
+      ],
+      "model": "rerank-3-lite"
+    }
+  }
+}

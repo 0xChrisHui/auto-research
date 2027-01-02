@@ -1,0 +1,15 @@
+{
+  "case": "vo-header-model",
+  "row": "VO-03",
+  "kind": "正例",
+  "expect": "接受：头和请求体的 model 一致",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "headers": {
+      "X-Voyage-Model": "voyage-4"
+    },
+    "body": {
+      "model": "voyage-4"
+    }
+  }
+}

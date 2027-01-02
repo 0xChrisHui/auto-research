@@ -1,0 +1,12 @@
+{
+  "case": "pw-logged-in",
+  "row": "PW-04",
+  "kind": "正例",
+  "expect": "接受：找到已登录标记，照常读取",
+  "test": "member-sites · 适配器解析",
+  "input": {
+    "status": 200,
+    "final_url": "https://members.example.com/feed",
+    "logged_in_marker_found": true
+  }
+}

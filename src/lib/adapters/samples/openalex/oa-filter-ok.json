@@ -1,0 +1,10 @@
+{
+  "case": "oa-filter-ok",
+  "row": "OA-05",
+  "kind": "正例",
+  "expect": "接受：用 from_publication_date 加本地去重",
+  "test": "sources · 适配器解析",
+  "input": {
+    "request": "/works?filter=from_publication_date:2026-12-01,concepts.id:C0000001&per_page=100&cursor=*&sort=publication_date:desc"
+  }
+}

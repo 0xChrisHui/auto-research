@@ -1,0 +1,21 @@
+{
+  "case": "brv-402",
+  "row": "BRV-04",
+  "kind": "降级例",
+  "expect": "降级：402 不重试，本周期停 Brave",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 402,
+    "body": {
+      "type": "ErrorResponse",
+      "error": {
+        "id": "err_0003",
+        "status": 402,
+        "code": "USAGE_LIMIT_EXCEEDED",
+        "detail": "合成"
+      }
+    }
+  },
+  "old_parser": "照 OpenAPI 只认 200/404/422/429，402 落进未知分支被重试",
+  "fixed": "按指南处理 402：停用并提醒一次"
+}

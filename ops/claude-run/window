@@ -1,0 +1,3 @@
+#!/bin/sh
+# 场次命令：见 window.ts。装好后用 root 运行。
+exec node "$(dirname "$(readlink -f "$0")")/window.ts" "$@"

@@ -1,0 +1,16 @@
+{
+  "case": "bs-search-401",
+  "row": "BS-03",
+  "kind": "降级例",
+  "expect": "降级：searchPosts 要认证，关掉关键词搜索，只用作者 feed",
+  "test": "feeds · Mock 响应",
+  "input": {
+    "status": 401,
+    "body": {
+      "error": "AuthMissing",
+      "message": "Authentication Required"
+    }
+  },
+  "old_parser": "把 401 当暂时错误，每轮重试",
+  "fixed": "401 或 403 关掉关键词搜索，不为它建账号登录"
+}

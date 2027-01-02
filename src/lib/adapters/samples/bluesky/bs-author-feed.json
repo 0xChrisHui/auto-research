@@ -1,0 +1,48 @@
+{
+  "case": "bs-author-feed",
+  "row": "BS-02",
+  "kind": "正例",
+  "expect": "接受：转发记为\"转发\"，出处指向原帖",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "feed": [
+      {
+        "post": {
+          "uri": "at://did:plc:example0001/app.bsky.feed.post/rkey0001",
+          "cid": "cid_0001",
+          "author": {
+            "did": "did:plc:example0001",
+            "handle": "user0001.example.com"
+          },
+          "record": {
+            "text": "合成正文"
+          },
+          "indexedAt": "2026-12-26T00:00:00Z"
+        }
+      },
+      {
+        "post": {
+          "uri": "at://did:plc:example0002/app.bsky.feed.post/rkey0002",
+          "cid": "cid_0002",
+          "author": {
+            "did": "did:plc:example0002",
+            "handle": "user0002.example.com"
+          },
+          "record": {
+            "text": "合成原帖"
+          },
+          "indexedAt": "2026-12-25T00:00:00Z"
+        },
+        "reason": {
+          "$type": "app.bsky.feed.defs#reasonRepost",
+          "by": {
+            "did": "did:plc:example0001",
+            "handle": "user0001.example.com"
+          },
+          "indexedAt": "2026-12-26T01:00:00Z"
+        }
+      }
+    ],
+    "cursor": "cur_0001"
+  }
+}

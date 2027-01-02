@@ -1,0 +1,15 @@
+{
+  "case": "exa-402-key-budget",
+  "row": "EXA-06",
+  "kind": "降级例",
+  "expect": "降级：这把 key 的预算到额，同样停到下个周期",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 402,
+    "body": {
+      "requestId": "req_0009",
+      "error": "合成",
+      "tag": "API_KEY_BUDGET_EXCEEDED"
+    }
+  }
+}

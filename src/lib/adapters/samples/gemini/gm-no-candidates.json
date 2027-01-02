@@ -1,0 +1,16 @@
+{
+  "case": "gm-no-candidates",
+  "row": "GM-10",
+  "kind": "降级例",
+  "expect": "降级：没有 candidates，只收标题和简介",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "promptFeedback": {
+      "blockReason": "SAFETY"
+    },
+    "usageMetadata": {
+      "promptTokenCount": 50,
+      "totalTokenCount": 50
+    }
+  }
+}

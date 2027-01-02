@@ -1,0 +1,16 @@
+{
+  "case": "brv-no-web",
+  "row": "BRV-01",
+  "kind": "正例",
+  "expect": "接受：没有 web 按 0 条处理，不报错",
+  "test": "collect · 适配器解析",
+  "input": {
+    "type": "search",
+    "query": {
+      "original": "合成关键词",
+      "more_results_available": false
+    }
+  },
+  "old_parser": "直接读 web.results 抛 TypeError",
+  "fixed": "web 缺失或为 null 当 0 条"
+}

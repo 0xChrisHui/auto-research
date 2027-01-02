@@ -1,0 +1,17 @@
+{
+  "case": "gh-rules-strict-on",
+  "row": "GH-06",
+  "kind": "反例",
+  "expect": "拒绝：\"必须基于最新分支\"默认勾选，要手动取消",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "rules": [
+      {
+        "type": "required_status_checks",
+        "parameters": {
+          "strict_required_status_checks_policy": true
+        }
+      }
+    ]
+  }
+}

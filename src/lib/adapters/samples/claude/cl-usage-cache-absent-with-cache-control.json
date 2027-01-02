@@ -1,0 +1,14 @@
+{
+  "case": "cl-usage-cache-absent-with-cache-control",
+  "row": "CL-06",
+  "kind": "反例",
+  "expect": "拒绝按实际结算：按预留额结，记\"用量不全\"",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "request_has_cache_control": true,
+    "usage": {
+      "input_tokens": 800,
+      "output_tokens": 120
+    }
+  }
+}

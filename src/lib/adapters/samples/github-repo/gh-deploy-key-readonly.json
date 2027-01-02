@@ -1,0 +1,12 @@
+{
+  "case": "gh-deploy-key-readonly",
+  "row": "GH-01",
+  "kind": "正例",
+  "expect": "接受：只读部署密钥",
+  "test": "不适用（仓库公开，不配部署密钥）；改成私有仓库时按此核对",
+  "input": {
+    "deploy_key": {
+      "read_only": true
+    }
+  }
+}

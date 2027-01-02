@@ -1,0 +1,12 @@
+{
+  "case": "gr-allow-private",
+  "row": "GR-08",
+  "kind": "反例",
+  "expect": "拒绝：放开私网地址",
+  "test": "lab · 适配器解析",
+  "input": {
+    "env": {
+      "ALLOW_PRIVATE_URLS": "true"
+    }
+  }
+}

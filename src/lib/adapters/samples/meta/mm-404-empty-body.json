@@ -1,0 +1,16 @@
+{
+  "case": "mm-404-empty-body",
+  "row": "MM-10",
+  "kind": "反例",
+  "expect": "拒绝重试：空响应体按状态码 404 处理",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 404,
+    "headers": {
+      "content-type": "text/plain"
+    },
+    "body_text": ""
+  },
+  "old_parser": "直接 JSON.parse 响应体，空串抛 SyntaxError",
+  "fixed": "先按文本读，能解析成 JSON 再取字段；空体按状态码拒绝重试"
+}

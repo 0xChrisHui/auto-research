@@ -1,0 +1,15 @@
+{
+  "case": "oa-cost-usd",
+  "row": "OA-02",
+  "kind": "正例",
+  "expect": "接受：按 meta.cost_usd 记账",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "meta": {
+      "count": 10,
+      "per_page": 25,
+      "cost_usd": 0.0001
+    },
+    "results": []
+  }
+}

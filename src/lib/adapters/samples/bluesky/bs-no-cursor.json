@@ -1,0 +1,10 @@
+{
+  "case": "bs-no-cursor",
+  "row": "BS-02",
+  "kind": "正例",
+  "expect": "接受：没有 cursor 就停",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "feed": []
+  }
+}

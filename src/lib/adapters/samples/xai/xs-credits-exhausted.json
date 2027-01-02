@@ -1,0 +1,14 @@
+{
+  "case": "xs-credits-exhausted",
+  "row": "XS-13",
+  "kind": "反例",
+  "expect": "拒绝重试：本月停 X，提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 403,
+    "headers": {},
+    "body": {
+      "error": "合成：Your team has exhausted its credits"
+    }
+  }
+}

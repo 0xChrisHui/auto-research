@@ -1,0 +1,13 @@
+{
+  "case": "vc-custom-env",
+  "row": "VC-01",
+  "kind": "正例",
+  "expect": "接受：自定义环境按非生产处理，同时看 VERCEL_TARGET_ENV",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "VERCEL_ENV": "preview",
+    "VERCEL_TARGET_ENV": "staging_0001"
+  },
+  "old_parser": "只看 VERCEL_ENV 的旧判断把自定义环境当普通预览",
+  "fixed": "VERCEL_TARGET_ENV 不是 preview 时在 /debug 标明是哪个环境"
+}

@@ -1,0 +1,33 @@
+{
+  "case": "vo-embed-response-ok",
+  "row": "VO-04",
+  "kind": "正例",
+  "expect": "接受：两条向量按 index 对回",
+  "test": "library · 适配器解析",
+  "input": {
+    "object": "list",
+    "data": [
+      {
+        "object": "embedding",
+        "embedding": [
+          0.01,
+          0.02
+        ],
+        "index": 0
+      },
+      {
+        "object": "embedding",
+        "embedding": [
+          0.03,
+          0.04
+        ],
+        "index": 1
+      }
+    ],
+    "model": "voyage-4",
+    "usage": {
+      "total_tokens": 16
+    },
+    "_note": "合成：真实向量长度为 1024，这里只写两维"
+  }
+}

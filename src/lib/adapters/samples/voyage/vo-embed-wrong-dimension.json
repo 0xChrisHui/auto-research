@@ -1,0 +1,13 @@
+{
+  "case": "vo-embed-wrong-dimension",
+  "row": "VO-04",
+  "kind": "反例",
+  "expect": "拒绝整次结果：向量长度 512 不等于 output_dimension 1024",
+  "test": "library · 适配器解析",
+  "input": {
+    "request": {
+      "output_dimension": 1024
+    },
+    "response_vector_length": 512
+  }
+}

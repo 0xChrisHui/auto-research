@@ -1,0 +1,19 @@
+{
+  "case": "oa-cost-header-only",
+  "row": "OA-02",
+  "kind": "正例",
+  "expect": "接受：meta 里都没有就用响应头",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "headers": {
+      "X-RateLimit-Cost-USD": "0.0001",
+      "X-RateLimit-Remaining-USD": "0.9999"
+    },
+    "body": {
+      "meta": {
+        "count": 10
+      },
+      "results": []
+    }
+  }
+}

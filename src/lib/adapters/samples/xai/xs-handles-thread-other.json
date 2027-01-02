@@ -1,0 +1,13 @@
+{
+  "case": "xs-handles-thread-other",
+  "row": "XS-05",
+  "kind": "反例",
+  "expect": "拒绝记成关注账号发的：串里带出的名单外账号只当旁证",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "allowed_x_handles": [
+      "user_0001"
+    ],
+    "citation_url": "https://x.com/user_0009/status/1000000009"
+  }
+}

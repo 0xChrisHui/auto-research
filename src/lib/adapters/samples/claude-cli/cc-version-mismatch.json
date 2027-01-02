@@ -1,0 +1,11 @@
+{
+  "case": "cc-version-mismatch",
+  "row": "CC-16",
+  "kind": "降级例",
+  "expect": "降级：版本和登记的不一致，停订阅通道，提醒一次",
+  "test": "foundation · 调用桥离线测试",
+  "input": {
+    "cli_version": "2.1.400 (Claude Code)",
+    "pinned_version": "2.1.330"
+  }
+}

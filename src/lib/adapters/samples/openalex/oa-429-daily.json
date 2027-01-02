@@ -1,0 +1,16 @@
+{
+  "case": "oa-429-daily",
+  "row": "OA-04",
+  "kind": "降级例",
+  "expect": "降级：daily_budget，停 OpenAlex 到刷新时刻",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 429,
+    "body": {
+      "error": "Too Many Requests",
+      "message": "合成",
+      "reason": "daily_budget",
+      "dailyRemainingUsd": 0
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "case": "np-ext-version",
+  "row": "NP-04",
+  "kind": "正例",
+  "expect": "接受：vector 0.8.7 在业务 schema",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "pg_extension": [
+      {
+        "extname": "vector",
+        "extversion": "0.8.7",
+        "extnamespace": "business_test"
+      },
+      {
+        "extname": "pg_trgm",
+        "extversion": "1.6",
+        "extnamespace": "business_test"
+      }
+    ]
+  }
+}

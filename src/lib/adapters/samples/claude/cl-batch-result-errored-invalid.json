@@ -1,0 +1,20 @@
+{
+  "case": "cl-batch-result-errored-invalid",
+  "row": "CL-09",
+  "kind": "反例",
+  "expect": "拒绝原样重提：记原因",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "custom_id": "item_0003",
+    "result": {
+      "type": "errored",
+      "error": {
+        "type": "error",
+        "error": {
+          "type": "invalid_request_error",
+          "message": "合成：参数不对"
+        }
+      }
+    }
+  }
+}

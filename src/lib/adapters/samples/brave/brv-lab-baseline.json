@@ -1,0 +1,10 @@
+{
+  "case": "brv-lab-baseline",
+  "row": "BRV-06",
+  "kind": "反例",
+  "expect": "拒绝：lab 对照组用 Brave 结果",
+  "test": "lab · 适配器解析",
+  "input": {
+    "lab_baseline_source": "brave"
+  }
+}

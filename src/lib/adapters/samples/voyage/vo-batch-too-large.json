@@ -1,0 +1,14 @@
+{
+  "case": "vo-batch-too-large",
+  "row": "VO-06",
+  "kind": "降级例",
+  "expect": "降级：对半拆成两批各 100 条重发一次",
+  "test": "library · Mock 响应",
+  "input": {
+    "request_inputs": 200,
+    "status": 400,
+    "body": {
+      "detail": "Total number of tokens in the batch exceeds the limit"
+    }
+  }
+}

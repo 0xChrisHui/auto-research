@@ -1,0 +1,20 @@
+{
+  "case": "exa-search-with-cost",
+  "row": "EXA-01",
+  "kind": "正例",
+  "expect": "接受：按 costDollars.total 结算（估算值，账单为准）",
+  "test": "foundation · 适配器解析；collect 复用",
+  "input": {
+    "requestId": "req_0001",
+    "results": [
+      {
+        "title": "合成标题",
+        "url": "https://example.com/a"
+      }
+    ],
+    "costDollars": {
+      "total": 0.005
+    },
+    "searchTime": 120.5
+  }
+}

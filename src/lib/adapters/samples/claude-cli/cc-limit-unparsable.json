@@ -1,0 +1,17 @@
+{
+  "case": "cc-limit-unparsable",
+  "row": "CC-05",
+  "kind": "降级例",
+  "expect": "降级：认得出是上限、读不出时间，停到下一个夜间窗口",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "exit_code": 1,
+    "stdout": {
+      "type": "result",
+      "subtype": "success",
+      "is_error": true,
+      "result": "You've hit your Opus limit · resets soon",
+      "session_id": "sess_0006"
+    }
+  }
+}

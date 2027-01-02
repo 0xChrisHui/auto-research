@@ -1,0 +1,12 @@
+{
+  "case": "jna-token-budget",
+  "row": "JNA-07",
+  "kind": "正例",
+  "expect": "接受：每次请求带预算闸预留的 X-Token-Budget",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "request_headers": {
+      "X-Token-Budget": "20000"
+    }
+  }
+}

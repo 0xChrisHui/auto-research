@@ -1,0 +1,11 @@
+{
+  "case": "hn-403",
+  "row": "HN-04",
+  "kind": "降级例",
+  "expect": "降级：403 同样本轮跳过",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 403,
+    "body_text": "合成：blocked"
+  }
+}

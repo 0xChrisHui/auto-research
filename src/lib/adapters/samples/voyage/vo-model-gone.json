@@ -1,0 +1,13 @@
+{
+  "case": "vo-model-gone",
+  "row": "VO-07",
+  "kind": "降级例",
+  "expect": "降级：检索结果不重排、按混合检索顺序返回，提醒一次；不换别的模型",
+  "test": "library · Mock 响应",
+  "input": {
+    "status": 410,
+    "body": {
+      "detail": "合成：Model rerank-3-lite has been retired"
+    }
+  }
+}

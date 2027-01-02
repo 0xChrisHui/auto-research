@@ -1,0 +1,13 @@
+{
+  "case": "gm-private-blocked",
+  "row": "GM-18",
+  "kind": "反例",
+  "expect": "拒绝发送：私有内容不送 Gemini",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "part_source": {
+      "type": "member_site",
+      "private": true
+    }
+  }
+}

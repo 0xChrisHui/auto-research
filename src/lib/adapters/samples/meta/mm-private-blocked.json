@@ -1,0 +1,13 @@
+{
+  "case": "mm-private-blocked",
+  "row": "MM-14",
+  "kind": "反例",
+  "expect": "拒绝发送：私有内容不送 Meta",
+  "test": "lab · 适配器解析",
+  "input": {
+    "sample_item": {
+      "id": "item_0003",
+      "private": true
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "case": "hn-id-types",
+  "row": "HN-02",
+  "kind": "正例",
+  "expect": "接受：两处 ID 都转成字符串再比较和存储",
+  "test": "sources · 适配器解析",
+  "input": {
+    "item": {
+      "id": 10000001,
+      "parent_id": null,
+      "children": [
+        {
+          "id": 10000010,
+          "parent_id": 10000001,
+          "children": []
+        }
+      ]
+    },
+    "search_hit": {
+      "objectID": "10000001"
+    }
+  },
+  "old_parser": "数字 10000001 和字符串 \"10000001\" 直接 === 比较判为不同，重复入库",
+  "fixed": "统一转字符串，判为同一条"
+}

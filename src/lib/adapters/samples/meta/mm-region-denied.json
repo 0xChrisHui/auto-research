@@ -1,0 +1,18 @@
+{
+  "case": "mm-region-denied",
+  "row": "MM-13",
+  "kind": "降级例",
+  "expect": "降级：这场实测取消，深读继续用 Sonnet，记进实测报告",
+  "test": "lab · Mock 响应",
+  "input": {
+    "status": 403,
+    "body": {
+      "error": {
+        "message": "合成：Not available in your region",
+        "type": "invalid_request_error",
+        "param": null,
+        "code": "region_not_supported"
+      }
+    }
+  }
+}

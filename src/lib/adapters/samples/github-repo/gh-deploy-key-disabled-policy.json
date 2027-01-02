@@ -1,0 +1,10 @@
+{
+  "case": "gh-deploy-key-disabled-policy",
+  "row": "GH-03",
+  "kind": "降级例",
+  "expect": "降级：拉取被拒，更新任务保持旧版本继续跑，提醒一次",
+  "test": "不适用（仓库公开，不配部署密钥）；改成私有仓库时按此核对",
+  "input": {
+    "git_fetch_stderr": "合成：Deploy keys are disabled for this repository"
+  }
+}

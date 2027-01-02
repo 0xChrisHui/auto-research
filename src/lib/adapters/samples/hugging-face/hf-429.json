@@ -1,0 +1,14 @@
+{
+  "case": "hf-429",
+  "row": "HF-04",
+  "kind": "正例",
+  "expect": "接受：读 RateLimit 的 t 值等 42 秒，最多 3 次",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {
+      "RateLimit": "\"api\";r=0;t=42",
+      "RateLimit-Policy": "\"api\";q=1000;w=300"
+    }
+  }
+}

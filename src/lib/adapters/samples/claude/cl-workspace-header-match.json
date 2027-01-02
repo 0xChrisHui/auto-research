@@ -1,0 +1,17 @@
+{
+  "case": "cl-workspace-header-match",
+  "row": "CL-01",
+  "kind": "正例",
+  "expect": "接受：启动冒烟通过",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "status": 200,
+    "headers": {
+      "anthropic-workspace-id": "wrkspc_test0001",
+      "request-id": "req_0001"
+    },
+    "config": {
+      "workspace_id": "wrkspc_test0001"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "case": "bs-429",
+  "row": "BS-05",
+  "kind": "降级例",
+  "expect": "降级：429 退避 3 次后本轮跳过",
+  "test": "feeds · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {},
+    "body": {
+      "error": "RateLimitExceeded"
+    }
+  }
+}

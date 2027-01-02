@@ -1,0 +1,24 @@
+{
+  "case": "brv-age-only",
+  "row": "BRV-02",
+  "kind": "正例",
+  "expect": "接受：不解析 age，page_age 为空记\"日期不确定\"",
+  "test": "collect · 适配器解析",
+  "input": {
+    "web": {
+      "type": "search",
+      "results": [
+        {
+          "title": "合成标题",
+          "url": "https://example.com/a",
+          "age": "2 days ago",
+          "page_age": null,
+          "description": null,
+          "extra_snippets": null
+        }
+      ]
+    }
+  },
+  "old_parser": "把 age 当时间解析，得到错误日期或抛错",
+  "fixed": "时间只取 page_age，这条记\"日期不确定\""
+}

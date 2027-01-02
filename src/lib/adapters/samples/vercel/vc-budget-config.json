@@ -1,0 +1,18 @@
+{
+  "case": "vc-budget-config",
+  "row": "VC-04",
+  "kind": "正例",
+  "expect": "接受：项目预算 5 美元、打开到额暂停",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "spend_management": {
+      "project_budget_usd": 5,
+      "pause_production": true,
+      "notify_at": [
+        50,
+        75,
+        100
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "case": "cc-ok-no-usage",
+  "row": "CC-03",
+  "kind": "降级例",
+  "expect": "降级：结果照收，记用量异常，按次数记账",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "exit_code": 0,
+    "stdout": {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "result": "",
+      "session_id": "sess_0002",
+      "structured_output": {
+        "items": []
+      }
+    }
+  }
+}

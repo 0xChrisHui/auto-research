@@ -1,0 +1,24 @@
+{
+  "case": "cl-429-ramp",
+  "row": "CL-12",
+  "kind": "降级例",
+  "expect": "降级：降速、匀开发送",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {
+      "retry-after": "10"
+    },
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "rate_limit_error",
+        "message": "合成：爬坡",
+        "details": {
+          "error_code": "ramp_limit_exceeded"
+        }
+      },
+      "request_id": "req_0009"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "case": "pw-headless-login-lost",
+  "row": "PW-03",
+  "kind": "降级例",
+  "expect": "降级：无头时找不到已登录标记，改有头再试一次，仍不行按 PW-04",
+  "test": "member-sites · 适配器解析",
+  "input": {
+    "headless": true,
+    "entry_url": "https://members.example.com/feed",
+    "logged_in_marker_found": false
+  }
+}

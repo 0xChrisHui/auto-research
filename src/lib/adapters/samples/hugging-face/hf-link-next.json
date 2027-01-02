@@ -1,0 +1,13 @@
+{
+  "case": "hf-link-next",
+  "row": "HF-02",
+  "kind": "正例",
+  "expect": "接受：跟 Link 头的 next 直到没有，每轮设总条数上限",
+  "test": "sources · 适配器解析",
+  "input": {
+    "headers": {
+      "Link": "<https://huggingface.co/api/models?cursor=cur_0001>; rel=\"next\""
+    },
+    "round_cap": 500
+  }
+}

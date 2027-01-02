@@ -1,0 +1,16 @@
+{
+  "case": "gh-deploy-key-reuse",
+  "row": "GH-02",
+  "kind": "反例",
+  "expect": "拒绝：复用服务器上别的仓库已有的部署密钥",
+  "test": "不适用（仓库公开，不配部署密钥）；改成私有仓库时按此核对",
+  "input": {
+    "new_key_fingerprint": "SHA256:example0001",
+    "existing_keys_on_server": [
+      {
+        "repo": "<另一个仓库>",
+        "fingerprint": "SHA256:example0001"
+      }
+    ]
+  }
+}

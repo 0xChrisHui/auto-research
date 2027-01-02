@@ -1,0 +1,10 @@
+{
+  "case": "pw-dedicated-profile",
+  "row": "PW-02",
+  "kind": "正例",
+  "expect": "接受：只用专用资料夹",
+  "test": "member-sites · 适配器解析",
+  "input": {
+    "userDataDir": "local/member-sites/profile/"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "case": "xs-error-object",
+  "row": "XS-12",
+  "kind": "正例",
+  "expect": "接受：429 有 retry-after，等 2 秒再试，最多 3 次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {
+      "retry-after": "2",
+      "x-request-id": "req_0001"
+    },
+    "body": {
+      "error": {
+        "message": "合成",
+        "code": "slow_down",
+        "param": null,
+        "type": "rate_limit"
+      }
+    }
+  }
+}

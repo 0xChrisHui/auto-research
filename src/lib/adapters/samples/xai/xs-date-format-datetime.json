@@ -1,0 +1,11 @@
+{
+  "case": "xs-date-format-datetime",
+  "row": "XS-06",
+  "kind": "反例",
+  "expect": "拒绝发送：完整日期时间会被悄悄忽略",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "from_date": "2026-12-24T00:00:00Z",
+    "to_date": "2026-12-26"
+  }
+}

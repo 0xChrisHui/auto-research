@@ -1,0 +1,23 @@
+{
+  "case": "gha-graphql-200-errors",
+  "row": "GHA-04",
+  "kind": "降级例",
+  "expect": "降级：HTTP 200 但有 errors，标\"不完整\"并等 reset",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 200,
+    "body": {
+      "data": {
+        "user": null
+      },
+      "errors": [
+        {
+          "type": "RATE_LIMITED",
+          "message": "合成：API rate limit exceeded"
+        }
+      ]
+    }
+  },
+  "old_parser": "只看 HTTP 200 就当成功，结果为空",
+  "fixed": "GraphQL 必查 errors"
+}

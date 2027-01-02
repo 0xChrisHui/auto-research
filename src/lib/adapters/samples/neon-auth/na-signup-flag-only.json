@@ -1,0 +1,16 @@
+{
+  "case": "na-signup-flag-only",
+  "row": "NA-02",
+  "kind": "反例",
+  "expect": "拒绝：开关是 true 但实际注册成功，不算关上",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "config_readback": {
+      "disable_sign_up": true
+    },
+    "signup_attempt": {
+      "email": "new_0002@example.com",
+      "status": 200
+    }
+  }
+}

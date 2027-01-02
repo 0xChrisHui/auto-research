@@ -1,0 +1,18 @@
+{
+  "case": "na-session-ok",
+  "row": "NA-05",
+  "kind": "正例",
+  "expect": "接受：维护者已登录",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "data": {
+      "session": {
+        "id": "sess_0001"
+      },
+      "user": {
+        "id": "user_0001"
+      }
+    },
+    "error": null
+  }
+}

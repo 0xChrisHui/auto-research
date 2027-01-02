@@ -1,0 +1,22 @@
+{
+  "case": "cl-stop-end-turn",
+  "row": "CL-04",
+  "kind": "正例",
+  "expect": "接受：结果入库",
+  "test": "assess · 适配器解析",
+  "input": {
+    "custom_id": "item_0001",
+    "result": {
+      "type": "succeeded",
+      "message": {
+        "stop_reason": "end_turn",
+        "content": [
+          {
+            "type": "text",
+            "text": "合成"
+          }
+        ]
+      }
+    }
+  }
+}

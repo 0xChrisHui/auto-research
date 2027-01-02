@@ -1,0 +1,11 @@
+{
+  "case": "jna-text-plain",
+  "row": "JNA-01",
+  "kind": "降级例",
+  "expect": "降级：拿到 text/plain 外壳（没按 JSON 返回），走兜底",
+  "test": "collect · 适配器解析",
+  "input": {
+    "content_type": "text/plain",
+    "body_text": "Title: 合成标题\nURL Source: https://example.com/c\n\n合成正文"
+  }
+}

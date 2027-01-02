@@ -1,0 +1,13 @@
+{
+  "case": "xs-410",
+  "row": "XS-14",
+  "kind": "反例",
+  "expect": "拒绝重试：记\"接口已变\"并提醒",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 410,
+    "body": {
+      "error": "合成：Gone"
+    }
+  }
+}

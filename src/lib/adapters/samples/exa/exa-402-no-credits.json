@@ -1,0 +1,15 @@
+{
+  "case": "exa-402-no-credits",
+  "row": "EXA-06",
+  "kind": "降级例",
+  "expect": "降级：本计费周期停 Exa，结构化来源和 RSS 照常，提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 402,
+    "body": {
+      "requestId": "req_0008",
+      "error": "合成",
+      "tag": "NO_MORE_CREDITS"
+    }
+  }
+}

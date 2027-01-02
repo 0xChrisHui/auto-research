@@ -1,0 +1,14 @@
+{
+  "case": "bs-blocked-actor",
+  "row": "BS-02",
+  "kind": "降级例",
+  "expect": "降级：这个账号本轮跳过，记运行记录",
+  "test": "feeds · Mock 响应",
+  "input": {
+    "status": 400,
+    "body": {
+      "error": "BlockedActor",
+      "message": "合成"
+    }
+  }
+}

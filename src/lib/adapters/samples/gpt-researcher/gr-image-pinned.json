@@ -1,0 +1,10 @@
+{
+  "case": "gr-image-pinned",
+  "row": "GR-01",
+  "kind": "正例",
+  "expect": "接受：固定 tag 或 digest",
+  "test": "lab · 适配器解析",
+  "input": {
+    "image": "ghcr.io/assafelovic/gpt-researcher@sha256:<固定值>"
+  }
+}

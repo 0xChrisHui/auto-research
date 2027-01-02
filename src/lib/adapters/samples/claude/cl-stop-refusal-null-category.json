@@ -1,0 +1,21 @@
+{
+  "case": "cl-stop-refusal-null-category",
+  "row": "CL-04",
+  "kind": "降级例",
+  "expect": "降级：不入库，记原因\"模型拒答\"",
+  "test": "assess · 适配器解析",
+  "input": {
+    "custom_id": "item_0003",
+    "result": {
+      "type": "succeeded",
+      "message": {
+        "stop_reason": "refusal",
+        "stop_details": {
+          "type": "refusal",
+          "category": null
+        },
+        "content": []
+      }
+    }
+  }
+}

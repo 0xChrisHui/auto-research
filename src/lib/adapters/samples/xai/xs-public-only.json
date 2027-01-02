@@ -1,0 +1,13 @@
+{
+  "case": "xs-public-only",
+  "row": "XS-15",
+  "kind": "正例",
+  "expect": "接受：只送公开课题关键词和账号名",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "input": "合成关键词",
+    "allowed_x_handles": [
+      "user_0001"
+    ]
+  }
+}

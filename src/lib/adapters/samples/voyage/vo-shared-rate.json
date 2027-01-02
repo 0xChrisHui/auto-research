@@ -1,0 +1,16 @@
+{
+  "case": "vo-shared-rate",
+  "row": "VO-12",
+  "kind": "正例",
+  "expect": "接受：测试、正式 key 在同一组织，按共用一份 8M TPM 排速",
+  "test": "library · 适配器解析",
+  "input": {
+    "keys": [
+      "auto-research-test",
+      "auto-research-prod"
+    ],
+    "same_org": true,
+    "tier": 1,
+    "org_tpm": 8000000
+  }
+}

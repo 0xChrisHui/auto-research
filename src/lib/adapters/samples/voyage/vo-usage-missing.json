@@ -1,0 +1,20 @@
+{
+  "case": "vo-usage-missing",
+  "row": "VO-05",
+  "kind": "反例",
+  "expect": "拒绝按实际结算：按预留额记账，记\"用量异常\"",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "object": "list",
+    "data": [
+      {
+        "object": "embedding",
+        "embedding": [
+          0.01
+        ],
+        "index": 0
+      }
+    ],
+    "model": "voyage-4"
+  }
+}

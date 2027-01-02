@@ -1,0 +1,20 @@
+{
+  "case": "xs-citation-profile",
+  "row": "XS-07",
+  "kind": "反例",
+  "expect": "拒绝作出处：账号主页链接",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "annotations": [
+      {
+        "type": "url_citation",
+        "url": "https://x.com/i/user/1000000002",
+        "start_index": null,
+        "end_index": null,
+        "title": null
+      }
+    ]
+  },
+  "old_parser": "把 annotations 里所有链接都当帖子出处",
+  "fixed": "只认 https://x.com/<账号或 i>/status/<数字>，主页链接不作出处"
+}

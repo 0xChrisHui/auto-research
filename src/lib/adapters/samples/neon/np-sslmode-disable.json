@@ -1,0 +1,10 @@
+{
+  "case": "np-sslmode-disable",
+  "row": "NP-02",
+  "kind": "反例",
+  "expect": "拒绝：关闭证书校验或 disable、prefer",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "sslmode": "disable"
+  }
+}

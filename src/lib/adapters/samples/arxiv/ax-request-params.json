@@ -1,0 +1,10 @@
+{
+  "case": "ax-request-params",
+  "row": "AX-03",
+  "kind": "正例",
+  "expect": "接受：每次不超过 200 条，按提交时间倒序",
+  "test": "sources · 适配器解析",
+  "input": {
+    "request": "/api/query?search_query=cat:cs.HC&start=0&max_results=200&sortBy=submittedDate&sortOrder=descending"
+  }
+}

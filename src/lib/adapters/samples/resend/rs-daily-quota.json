@@ -1,0 +1,18 @@
+{
+  "case": "rs-daily-quota",
+  "row": "RS-07",
+  "kind": "降级例",
+  "expect": "降级：当天的提醒只在工作台显示，不再重试",
+  "test": "radar · Mock 响应",
+  "input": {
+    "status": 429,
+    "headers": {
+      "x-resend-daily-quota": "100"
+    },
+    "body": {
+      "statusCode": 429,
+      "name": "daily_quota_exceeded",
+      "message": "合成"
+    }
+  }
+}

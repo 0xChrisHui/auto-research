@@ -1,0 +1,27 @@
+{
+  "case": "vo-embed-count-mismatch",
+  "row": "VO-04",
+  "kind": "反例",
+  "expect": "拒绝整次结果：条数不等于输入，不写向量，记失败",
+  "test": "library · 适配器解析",
+  "input": {
+    "request_inputs": 2,
+    "response": {
+      "object": "list",
+      "data": [
+        {
+          "object": "embedding",
+          "embedding": [
+            0.01,
+            0.02
+          ],
+          "index": 0
+        }
+      ],
+      "model": "voyage-4",
+      "usage": {
+        "total_tokens": 8
+      }
+    }
+  }
+}

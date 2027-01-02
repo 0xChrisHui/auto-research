@@ -1,0 +1,15 @@
+{
+  "case": "exa-503",
+  "row": "EXA-05",
+  "kind": "正例",
+  "expect": "接受：503 退避重试（不计费）",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 503,
+    "body": {
+      "requestId": "req_0006",
+      "error": "合成",
+      "tag": "SERVICE_OVERLOADED"
+    }
+  }
+}

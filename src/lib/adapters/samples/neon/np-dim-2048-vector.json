@@ -1,0 +1,11 @@
+{
+  "case": "np-dim-2048-vector",
+  "row": "NP-04",
+  "kind": "反例",
+  "expect": "拒绝：2048 维 HNSW 只能用 halfvec",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "sql": "create index on chunks using hnsw (embedding vector_cosine_ops);",
+    "column_type": "vector(2048)"
+  }
+}

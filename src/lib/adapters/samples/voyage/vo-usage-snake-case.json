@@ -1,0 +1,14 @@
+{
+  "case": "vo-usage-snake-case",
+  "row": "VO-05",
+  "kind": "正例",
+  "expect": "接受：按 usage.total_tokens 结算",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "usage": {
+      "total_tokens": 8
+    }
+  },
+  "old_parser": "照 TS SDK 类型读 usage.totalTokens，在 REST 响应里读到 undefined",
+  "fixed": "直接调 REST，读 total_tokens，得 8"
+}

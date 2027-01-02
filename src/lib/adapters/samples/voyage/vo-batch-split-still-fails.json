@@ -1,0 +1,15 @@
+{
+  "case": "vo-batch-split-still-fails",
+  "row": "VO-06",
+  "kind": "降级例",
+  "expect": "降级：拆开后仍 400，记失败，不再拆",
+  "test": "library · Mock 响应",
+  "input": {
+    "attempt": 2,
+    "request_inputs": 100,
+    "status": 400,
+    "body": {
+      "detail": "Batch size is too large"
+    }
+  }
+}

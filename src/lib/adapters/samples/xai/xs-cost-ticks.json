@@ -1,0 +1,14 @@
+{
+  "case": "xs-cost-ticks",
+  "row": "XS-11",
+  "kind": "正例",
+  "expect": "接受：2500000000 tick = 250000 微美元",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "usage": {
+      "cost_in_usd_ticks": 2500000000,
+      "num_server_side_tools_used": 2,
+      "num_sources_used": 44
+    }
+  }
+}

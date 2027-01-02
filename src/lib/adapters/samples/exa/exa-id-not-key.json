@@ -1,0 +1,17 @@
+{
+  "case": "exa-id-not-key",
+  "row": "EXA-02",
+  "kind": "反例",
+  "expect": "拒绝把 id 当持久主键：去重键用规范化后的 url",
+  "test": "collect · 适配器解析",
+  "input": {
+    "first": {
+      "id": "tmp_0001",
+      "url": "https://example.com/e?utm_source=x"
+    },
+    "second": {
+      "id": "tmp_0099",
+      "url": "https://example.com/e"
+    }
+  }
+}

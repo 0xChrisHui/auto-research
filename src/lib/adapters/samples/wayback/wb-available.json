@@ -1,0 +1,17 @@
+{
+  "case": "wb-available",
+  "row": "WB-03",
+  "kind": "正例",
+  "expect": "接受：有存档时取 closest",
+  "test": "sources · 适配器解析",
+  "input": {
+    "archived_snapshots": {
+      "closest": {
+        "available": true,
+        "url": "http://web.archive.org/web/20261220080000/https://example.com/a",
+        "timestamp": "20261220080000",
+        "status": "200"
+      }
+    }
+  }
+}

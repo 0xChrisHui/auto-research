@@ -1,0 +1,10 @@
+{
+  "case": "yt-feed-entry",
+  "row": "RSS-03",
+  "kind": "正例",
+  "expect": "接受：按 Atom 解析，用 yt:videoId 去重",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:yt=\"http://www.youtube.com/xml/schemas/2015\"><entry><id>yt:video:AAAAAAAAAA1</id><yt:videoId>AAAAAAAAAA1</yt:videoId><yt:channelId>UCexample0001</yt:channelId><title>合成视频</title><link rel=\"alternate\" href=\"https://www.youtube.com/watch?v=AAAAAAAAAA1\"/><published>2026-12-25T00:00:00+00:00</published><updated>2026-12-25T01:00:00+00:00</updated></entry></feed>"
+  }
+}

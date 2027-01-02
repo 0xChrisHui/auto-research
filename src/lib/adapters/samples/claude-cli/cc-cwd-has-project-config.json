@@ -1,0 +1,12 @@
+{
+  "case": "cc-cwd-has-project-config",
+  "row": "CC-10",
+  "kind": "反例",
+  "expect": "拒绝运行：工作目录里有 .mcp.json",
+  "test": "foundation · 调用桥离线测试",
+  "input": {
+    "cwd_entries": [
+      ".mcp.json"
+    ]
+  }
+}

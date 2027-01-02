@@ -1,0 +1,24 @@
+{
+  "case": "cl-message-no-text",
+  "row": "CL-03",
+  "kind": "降级例",
+  "expect": "降级：这条资料记\"整理失败\"，下一轮重排",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "id": "msg_0002",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "sig_0002"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 900,
+      "output_tokens": 40
+    }
+  }
+}

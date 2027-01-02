@@ -1,0 +1,15 @@
+{
+  "case": "hn-incremental",
+  "row": "HN-03",
+  "kind": "正例",
+  "expect": "接受：按上次运行时间增量拉，翻到 nbPages−1 停",
+  "test": "sources · 适配器解析",
+  "input": {
+    "request": "/api/v1/search_by_date?tags=story&numericFilters=created_at_i>1798200000&page=0",
+    "response": {
+      "page": 0,
+      "nbPages": 2
+    },
+    "expected_next_page": 1
+  }
+}

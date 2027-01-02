@@ -1,0 +1,24 @@
+{
+  "case": "vo-rerank-ok",
+  "row": "VO-10",
+  "kind": "正例",
+  "expect": "接受：名次按 data 顺序，文档按 index 对回",
+  "test": "library · 适配器解析",
+  "input": {
+    "object": "list",
+    "data": [
+      {
+        "relevance_score": 0.82,
+        "index": 1
+      },
+      {
+        "relevance_score": 0.31,
+        "index": 0
+      }
+    ],
+    "model": "rerank-3-lite",
+    "usage": {
+      "total_tokens": 40
+    }
+  }
+}

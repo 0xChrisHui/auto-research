@@ -1,0 +1,15 @@
+{
+  "case": "vo-header-missing-rejected",
+  "row": "VO-03",
+  "kind": "反例",
+  "expect": "拒绝重试：修客户端发 X-Voyage-Model 头，以联调为准",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 400,
+    "body": {
+      "detail": "合成：Missing X-Voyage-Model header"
+    }
+  },
+  "old_parser": "照官方 curl 示例不发这个头的旧客户端被拒后当参数错误放弃",
+  "fixed": "照 SDK 固定发这个头，值等于请求体的 model"
+}

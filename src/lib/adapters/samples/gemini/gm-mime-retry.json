@@ -1,0 +1,19 @@
+{
+  "case": "gm-mime-retry",
+  "row": "GM-03",
+  "kind": "降级例",
+  "expect": "降级：重发一次带 mimeType video/*；再不行只收标题和简介",
+  "test": "feeds · Mock 响应",
+  "input": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "合成：mime_type is required",
+        "status": "INVALID_ARGUMENT"
+      }
+    }
+  },
+  "old_parser": "照 YouTube 示例从不带 mimeType，遇到这个 400 就放弃整条视频",
+  "fixed": "message 提到 mime 时重发一次，file_data 加 mime_type: video/*"
+}

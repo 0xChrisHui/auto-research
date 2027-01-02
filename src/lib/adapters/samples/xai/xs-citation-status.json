@@ -1,0 +1,29 @@
+{
+  "case": "xs-citation-status",
+  "row": "XS-07",
+  "kind": "正例",
+  "expect": "接受：status 链接作主张出处",
+  "test": "feeds · 适配器解析；assess 复用",
+  "input": {
+    "output": [
+      {
+        "type": "message",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "合成摘要[[1]](https://x.com/user_0001/status/1000000001)",
+            "annotations": [
+              {
+                "type": "url_citation",
+                "url": "https://x.com/user_0001/status/1000000001",
+                "start_index": 4,
+                "end_index": 50,
+                "title": "1"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "case": "wb-json-rows",
+  "row": "WB-01",
+  "kind": "正例",
+  "expect": "接受：按第一行表头映射列",
+  "test": "sources · 适配器解析",
+  "input": [
+    [
+      "urlkey",
+      "timestamp",
+      "original",
+      "mimetype",
+      "statuscode",
+      "digest",
+      "length"
+    ],
+    [
+      "com,example)/a",
+      "20261220080000",
+      "https://example.com/a",
+      "text/html",
+      "200",
+      "DIGEST0001",
+      "1234"
+    ]
+  ]
+}

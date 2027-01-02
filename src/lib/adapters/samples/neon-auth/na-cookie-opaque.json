@@ -1,0 +1,14 @@
+{
+  "case": "na-cookie-opaque",
+  "row": "NA-06",
+  "kind": "正例",
+  "expect": "接受：只用 SDK getSession 判断登录",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "cookie": {
+      "name": "__Secure-neon-auth.session_token",
+      "value": "opaque_0001"
+    },
+    "check": "getSession"
+  }
+}

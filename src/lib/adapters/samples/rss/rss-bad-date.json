@@ -1,0 +1,14 @@
+{
+  "case": "rss-bad-date",
+  "row": "RSS-01",
+  "kind": "降级例",
+  "expect": "降级：pubDate 解析失败记\"日期不确定\"",
+  "test": "feeds · 适配器解析",
+  "input": {
+    "item": {
+      "title": "合成标题",
+      "link": "https://example.com/c",
+      "pubDate": "20/12/2026"
+    }
+  }
+}

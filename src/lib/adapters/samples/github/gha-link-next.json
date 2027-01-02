@@ -1,0 +1,12 @@
+{
+  "case": "gha-link-next",
+  "row": "GHA-02",
+  "kind": "正例",
+  "expect": "接受：只跟 rel=\"next\" 的地址",
+  "test": "sources · 适配器解析",
+  "input": {
+    "headers": {
+      "link": "<https://api.github.com/user/1000001/starred?page=2>; rel=\"next\", <https://api.github.com/user/1000001/starred?page=5>; rel=\"last\""
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "case": "mm-reasoning-none",
+  "row": "MM-03",
+  "kind": "反例",
+  "expect": "拒绝发送：reasoning_effort 为 none 返回 400",
+  "test": "lab · 适配器解析",
+  "input": {
+    "model": "muse-ember-1.1",
+    "reasoning_effort": "none"
+  }
+}

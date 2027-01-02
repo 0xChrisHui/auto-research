@@ -1,0 +1,10 @@
+{
+  "case": "hf-undocumented-param",
+  "row": "HF-01",
+  "kind": "反例",
+  "expect": "拒绝：依赖文档和客户端都没写的查询参数",
+  "test": "sources · 适配器解析",
+  "input": {
+    "raw_request": "/api/models?future_param_0001=1"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "case": "na-enable-config",
+  "row": "NA-01",
+  "kind": "正例",
+  "expect": "接受：测试、正式各一套 URL 和 cookie secret",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "NEON_AUTH_BASE_URL": "https://ep-example-0001.neonauth.us-east-2.aws.neon.tech/neondb/auth",
+    "cookie_secret_length": 44
+  }
+}

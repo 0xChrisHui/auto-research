@@ -1,0 +1,20 @@
+{
+  "case": "gh-ruleset-not-enforced",
+  "row": "GH-05",
+  "kind": "反例",
+  "expect": "拒绝：直推成功说明规则集没生效",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "repo": {
+      "visibility": "public"
+    },
+    "ruleset": {
+      "name": "main-lock",
+      "enforcement": "active"
+    },
+    "push_attempt": {
+      "branch": "main",
+      "result": "accepted"
+    }
+  }
+}

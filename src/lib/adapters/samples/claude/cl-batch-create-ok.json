@@ -1,0 +1,28 @@
+{
+  "case": "cl-batch-create-ok",
+  "row": "CL-08",
+  "kind": "正例",
+  "expect": "接受：拿到 id 先写 batches 表，本轮结束",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "status": 200,
+    "body": {
+      "id": "msgbatch_0001",
+      "type": "message_batch",
+      "processing_status": "in_progress",
+      "request_counts": {
+        "processing": 2,
+        "succeeded": 0,
+        "errored": 0,
+        "canceled": 0,
+        "expired": 0
+      },
+      "created_at": "2026-12-26T00:00:00Z",
+      "expires_at": "2026-12-27T00:00:00Z",
+      "ended_at": null,
+      "cancel_initiated_at": null,
+      "archived_at": null,
+      "results_url": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "case": "na-no-neon-auth-sql",
+  "row": "NA-08",
+  "kind": "反例",
+  "expect": "拒绝：业务迁移引用 neon_auth 的表",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "migration_sql": "create table notes (id bigint, owner_id text references neon_auth.\"user\"(id));"
+  }
+}

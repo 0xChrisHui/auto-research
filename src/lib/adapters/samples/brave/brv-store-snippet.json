@@ -1,0 +1,16 @@
+{
+  "case": "brv-store-snippet",
+  "row": "BRV-06",
+  "kind": "反例",
+  "expect": "拒绝：把 Brave 的标题外摘要、extra_snippets 写进资料库",
+  "test": "collect · 适配器解析",
+  "input": {
+    "attempt_store": {
+      "url": "https://example.com/a",
+      "description": "合成摘要",
+      "extra_snippets": [
+        "合成片段"
+      ]
+    }
+  }
+}

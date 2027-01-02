@@ -1,0 +1,19 @@
+{
+  "case": "mm-request-store-missing",
+  "row": "MM-02",
+  "kind": "反例",
+  "expect": "拒绝发送：store 必须显式写 false",
+  "test": "foundation · 适配器解析",
+  "input": {
+    "url": "https://api.meta.ai/v1/chat/completions",
+    "body": {
+      "model": "muse-ember-1.1",
+      "messages": [
+        {
+          "role": "user",
+          "content": "合成"
+        }
+      ]
+    }
+  }
+}

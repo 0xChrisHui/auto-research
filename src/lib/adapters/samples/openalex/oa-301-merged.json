@@ -1,0 +1,14 @@
+{
+  "case": "oa-301-merged",
+  "row": "OA-03",
+  "kind": "正例",
+  "expect": "接受：合并掉的 ID 跳到存活记录，按存活 ID 去重",
+  "test": "sources · 适配器解析",
+  "input": {
+    "status": 301,
+    "headers": {
+      "location": "https://api.openalex.org/works/W0000000002"
+    },
+    "requested": "W0000000001"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "case": "hn-429",
+  "row": "HN-04",
+  "kind": "降级例",
+  "expect": "降级：本轮跳过 HN，记运行记录",
+  "test": "sources · Mock 响应",
+  "input": {
+    "status": 429,
+    "body_text": ""
+  }
+}

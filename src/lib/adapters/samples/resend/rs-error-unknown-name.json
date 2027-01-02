@@ -1,0 +1,17 @@
+{
+  "case": "rs-error-unknown-name",
+  "row": "RS-05",
+  "kind": "反例",
+  "expect": "拒绝重试：不认识的 name 当不可重试，记下来",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "status": 422,
+    "body": {
+      "statusCode": 422,
+      "name": "invalid_from_address",
+      "message": "合成"
+    }
+  },
+  "old_parser": "只认文档列出的 name，遇到 SDK 多出来的名字抛错",
+  "fixed": "按 name 分类，未知的当不可重试并记录"
+}

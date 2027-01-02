@@ -1,0 +1,12 @@
+{
+  "case": "s2-header-case",
+  "row": "S2-01",
+  "kind": "反例",
+  "expect": "拒绝发送：头名必须是小写 x-api-key",
+  "test": "sources · 适配器解析",
+  "input": {
+    "request_headers": {
+      "X-API-KEY": "<测试 key>"
+    }
+  }
+}

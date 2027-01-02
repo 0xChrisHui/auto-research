@@ -1,0 +1,11 @@
+{
+  "case": "hf-429-3x",
+  "row": "HF-04",
+  "kind": "降级例",
+  "expect": "降级：3 次后本轮跳过",
+  "test": "sources · Mock 响应",
+  "input": {
+    "attempts": 3,
+    "last_status": 429
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "case": "np-insecure-error",
+  "row": "NP-02",
+  "kind": "反例",
+  "expect": "拒绝重试：配置错误，提醒一次",
+  "test": "foundation · Mock 响应",
+  "input": {
+    "error": {
+      "message": "connection is insecure (try using sslmode=require)"
+    }
+  }
+}

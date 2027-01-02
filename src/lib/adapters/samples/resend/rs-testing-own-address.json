@@ -1,0 +1,18 @@
+{
+  "case": "rs-testing-own-address",
+  "row": "RS-01",
+  "kind": "正例",
+  "expect": "接受：测试模式发给账号邮箱",
+  "test": "radar · 适配器解析",
+  "input": {
+    "from": "onboarding@resend.dev",
+    "to": "owner@example.com",
+    "account_email": "owner@example.com",
+    "response": {
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000001"
+      },
+      "error": null
+    }
+  }
+}

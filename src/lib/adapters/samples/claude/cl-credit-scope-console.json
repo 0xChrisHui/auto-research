@@ -1,0 +1,23 @@
+{
+  "case": "cl-credit-scope-console",
+  "row": "CL-02",
+  "kind": "正例",
+  "expect": "接受：只靠两个工作区上限守住 50 美元份额；组织级设置交底座会话核对",
+  "test": "控制面核对（无离线测试，D1/E3 窗口对照接入清单 contract_smoke）",
+  "input": {
+    "console": {
+      "workspaces": [
+        {
+          "name": "auto-research-test",
+          "limit_usd": 10
+        },
+        {
+          "name": "auto-research-prod",
+          "limit_usd": 40
+        }
+      ],
+      "promotional_credits_usd": 100,
+      "auto_reload": "由底座会话核对"
+    }
+  }
+}
