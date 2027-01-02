@@ -31,6 +31,16 @@ export async function inspectTable(tx: Tx, table: string): Promise<Inspection> {
   return { count: rows.length, rows: rows.map((row) => publicRow(table, row)) };
 }
 
+/** Mock 记录的调用（what=adapter-calls）和模拟发件箱（what=outbox）。 */
+export async function inspectMockRecords(tx: Tx, kind: "call" | "outbox"): Promise<Inspection> {
+  const rows = await tx.query<Record<string, unknown>>(
+    'select service, operation, backend, route, model, url, idempotency_key as "idempotencyKey", data from mock_records where kind = $1 order by seq',
+    [kind],
+  );
+  const compact = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null)));
+  return { count: compact.length, rows: compact };
+}
+
 export type DatabaseIdentity = { database: string; role: string; schema: string; sha: string | null };
 
 export async function databaseIdentity(env: EnvLike = process.env): Promise<DatabaseIdentity> {

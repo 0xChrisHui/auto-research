@@ -4,6 +4,7 @@ import { validRun } from "@/lib/auth/config";
 import { cleanupRun } from "@/lib/fixtures/cleanup";
 import { fixtureGate } from "@/lib/fixtures/gate";
 import { fixtureError, readBody } from "@/lib/fixtures/http";
+import { boardCleaners } from "@/lib/registry/fixtures";
 
 export const maxDuration = 300;
 
@@ -15,7 +16,7 @@ export async function POST(request: Request): Promise<Response> {
   const body = await readBody(request, Body);
   if (body instanceof Response) return body;
   try {
-    return Response.json(await cleanupRun(body.run));
+    return Response.json(await cleanupRun(body.run, boardCleaners()));
   } catch (error) {
     return fixtureError(error);
   }

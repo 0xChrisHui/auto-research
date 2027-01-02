@@ -43,3 +43,4 @@ export type ClaudeScript = z.infer<typeof ClaudeScript>;
 export type HttpReply = z.infer<typeof HttpReply>;
 export type HttpRule = z.infer<typeof HttpRule> & { next?: number };
 export type BridgeStep = z.infer<typeof BridgeStep>;
+export type Mocks = z.infer<typeof Mocks>;

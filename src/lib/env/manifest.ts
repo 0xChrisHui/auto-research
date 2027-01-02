@@ -163,6 +163,22 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
     howToFix: "本机和普通预览填假地址，例如 owner@example.com。",
   },
   {
+    name: "ALERT_FROM",
+    description: "提醒邮件的发件人（已验证域名下的地址）；正式环境不填就只在工作台显示",
+    sensitive: false,
+    reader: "提醒",
+    targets: ["collector", "production"],
+    required: "optional",
+  },
+  {
+    name: "BUDGET_CYCLE_DAY",
+    description: "Claude 份额的计费周期从每月几号起（1～28），不填按 1 号",
+    sensitive: false,
+    reader: "预算闸",
+    targets: ["local", "collector", "production"],
+    required: "optional",
+  },
+  {
     name: "APP_ORIGIN",
     description: "站点对外地址；缺省从请求或 VERCEL_URL 推断",
     sensitive: false,

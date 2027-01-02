@@ -33,6 +33,14 @@ export function liveAllowed(values: EnvValues): boolean {
   return values.VERCEL_ENV === "production" || values.AR_ENV === "production";
 }
 
+export const VOYAGE_DEFAULT_BASE_URL = "https://api.voyageai.com/v1";
+
+/** VO-01：两套平台的 key 不通用，Atlas 入口的 key 以 al- 开头。 */
+export function voyageConfigProblem(baseUrl: string, key: string): string | null {
+  const atlas = /^https:\/\/([a-z]+\.)?(ai\.mongodb\.com|aws\.ai\.mongodb\.com)\//.test(`${baseUrl}/`);
+  return atlas === key.startsWith("al-") ? null : "VOYAGE_BASE_URL 和 VOYAGE_API_KEY 的前缀不配套";
+}
+
 /** 取值和组合方面的错误（缺项之外的）。应用启动时只用这一部分。 */
 export function checkValues(values: EnvValues): EnvProblem[] {
   const problems: EnvProblem[] = [];
@@ -65,6 +73,15 @@ export function checkValues(values: EnvValues): EnvProblem[] {
     if (url !== "" && !/^postgres(ql)?:\/\//.test(url)) {
       invalid(name, "不是 postgres 连接串", "填以 postgresql:// 开头的连接串。");
     }
+  }
+  if (present(values, "VOYAGE_API_KEY")) {
+    const base = (values.VOYAGE_BASE_URL ?? "").trim() || VOYAGE_DEFAULT_BASE_URL;
+    const problem = voyageConfigProblem(base, values.VOYAGE_API_KEY!.trim());
+    if (problem) invalid("VOYAGE_API_KEY", problem, "api.voyageai.com 用 Voyage 平台建的 key，ai.mongodb.com 用 al- 开头的 key。");
+  }
+  // 两个都设时 SDK 会用 GOOGLE_API_KEY，可能用错项目的 key（GM-01）。
+  if (present(values, "GEMINI_API_KEY") && present(values, "GOOGLE_API_KEY")) {
+    invalid("GOOGLE_API_KEY", "和 GEMINI_API_KEY 同时存在", "删掉 GOOGLE_API_KEY，只留 GEMINI_API_KEY。");
   }
   for (const name of Object.keys(values)) {
     if (SECRET_PUBLIC_NAME.test(name)) {
