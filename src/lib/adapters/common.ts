@@ -21,10 +21,10 @@ export class AdapterError extends Error {
 }
 
 /**
- * 对方拒绝再调用（计划 1.9），这个服务停掉并提醒一次：密钥失效、接口已变、账号条件不满足停到你点恢复；
+ * 对方拒绝再调用（计划 1.9），这个服务停掉并提醒一次：密钥失效、密钥不属于本环境的工作区、接口已变、账号条件不满足停到你点恢复；
  * 额度用完停到下个自然月或计费周期；回执缺计费信息停到下个自然月。
  */
-export type ServiceRefusal = "auth" | "month" | "cycle" | "gone" | "precondition" | "unbilled";
+export type ServiceRefusal = "auth" | "workspace" | "month" | "cycle" | "gone" | "precondition" | "unbilled";
 
 export type AdapterDeps = {
   mode: AdapterMode;
@@ -34,6 +34,8 @@ export type AdapterDeps = {
   onRefused?: (service: string, refusal: ServiceRefusal) => Promise<void>;
   /** 测试注入；缺省 Mock 模式不等。 */
   sleep?: (ms: number) => Promise<void>;
+  /** 一轮最多发几次，缺省 MAX_TRIES；冒烟传 1，请求次数好数。 */
+  maxTries?: number;
 };
 
 export type SendPolicy = {
@@ -119,7 +121,7 @@ export async function send(
       return response;
     }
     const seconds = retryAfter(response, attempt);
-    if (seconds === null || seconds > MAX_WAIT_SECONDS || attempt >= MAX_TRIES) return response;
+    if (seconds === null || seconds > MAX_WAIT_SECONDS || attempt >= (deps.maxTries ?? MAX_TRIES)) return response;
     await sleep(seconds * 1000);
   }
 }

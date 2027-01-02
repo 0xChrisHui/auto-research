@@ -13,6 +13,7 @@ export const claudeTierAllows = (ratio: number, purpose: Purpose): boolean => ra
 
 const REFUSAL: Record<ServiceRefusal, { reason: string; body: string }> = {
   auth: { reason: "密钥失效，已停用", body: "换好密钥后，在“运行状态”页点“恢复”。" },
+  workspace: { reason: "密钥不属于本环境的工作区，已停用", body: "核对工作区 ID，换成那个工作区的密钥后，在“运行状态”页点“恢复”。" },
   month: { reason: "额度用完，本周期暂停", body: "下个周期自动恢复，期间不再调用这个服务。" },
   cycle: { reason: "额度用完，本周期暂停", body: "下个周期额度到账后自动恢复。" },
   gone: { reason: "接口已变，已停用", body: "按新接口改好代码后，在“运行状态”页点“恢复”。" },

@@ -37,14 +37,14 @@ export type ClaudeErrorKind =
   | "invalid_request"
   | "other";
 
-/** 额度类的拒绝要停到什么时候：下个自然月，或下个计费周期。 */
-export type ClaudeStop = "month" | "cycle";
+/** 拒绝之后停到什么时候：下个自然月、下个计费周期；workspace 是密钥不属于本环境的工作区，停到人工恢复。 */
+export type ClaudeStop = "month" | "cycle" | "workspace";
 
 export type ClaudeResult =
   | { ok: true; id: string | null; output: unknown; text: string; usage: Usage | null }
   | { ok: false; id: string | null; errorKind: ClaudeErrorKind; usage: Usage | null; retryAfterSeconds?: number; stop?: ClaudeStop };
 
-/** 提交批次时对方明确拒绝（4xx）：批次没有建出来。其他错误结果不明，按意图找回。 */
+/** 提交批次时对方明确拒绝（4xx），或批次建到了别的工作区：本环境里没有这个批次。其他错误结果不明，按意图找回。 */
 export class ClaudeRejected extends Error {
   readonly errorKind: ClaudeErrorKind;
   readonly stop: ClaudeStop | undefined;

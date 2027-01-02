@@ -3,6 +3,7 @@ import { processResumeRequests, refreshChannel } from "@/lib/batches/channel";
 import type { JobContext } from "@/lib/contracts/context";
 import type { JobDefinition, JobResult, ModuleRegistration } from "@/lib/contracts/registry";
 import { reapUploads } from "@/lib/uploads/store";
+import { runAdapterSmoke } from "./adapter-smoke";
 import { api, mcpTools } from "./api";
 import { capabilities } from "./capabilities";
 import { PLACEHOLDER_INGEST, runPlaceholderIngest } from "./placeholder-ingest";
@@ -47,6 +48,8 @@ export const registration: ModuleRegistration = {
     { name: "foundation.claude-sub-sync", host: "server", everyMinutes: 15, manual: "disabled", run: syncSubscription },
     { name: "foundation.upload-reaper", host: "server", everyMinutes: 60, manual: "disabled", run: reapStaleUploads },
     { name: PLACEHOLDER_INGEST, host: "server", manual: "allowed", placeholder: true, run: runPlaceholderIngest },
+    // 第 7 节的人工冒烟：只点名运行。
+    { name: "foundation.adapter-smoke", host: "server", manual: "sandbox-only", timeoutMs: 600_000, run: runAdapterSmoke },
     probe("foundation.budget-probe", budgetProbe, { exclusive: false }),
     probe("foundation.batch-probe", batchProbe),
     probe("foundation.claude-sub-probe", claudeSubProbe),

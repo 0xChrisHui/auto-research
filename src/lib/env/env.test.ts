@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkEnvFile, checkValues } from "./check";
@@ -60,4 +61,14 @@ describe("启动校验", () => {
     expect(checkValues({ DATABASE_URL: "mysql://x" })[0]?.name).toBe("DATABASE_URL");
     expect(checkValues({ NEXT_PUBLIC_API_KEY: "x" })[0]?.name).toBe("NEXT_PUBLIC_API_KEY");
   });
+
+  it("服务器上的运行器启动时做同一套校验：通道名拼错就停，不悄悄走付费 API", () => {
+    const run = spawnSync(process.execPath, ["--import", "tsx", "--conditions=react-server", "src/lib/runner/cli.ts", "tick", "--host", "local"], {
+      env: { PATH: process.env.PATH, NODE_ENV: "test", CLAUDE_BACKEND: "subscripton" },
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("CLAUDE_BACKEND");
+  }, 90_000);
 });

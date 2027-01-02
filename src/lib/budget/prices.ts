@@ -54,6 +54,7 @@ export const FLAT_RESERVE = {
   metaPerInput: 0.07,
   metaPerOutput: 0.35,
   resend: 0,
+  openalex: 1_000, // search $1 / 千次，list 加 filter $0.10 / 千次（OA-02）
 } as const;
 
 const DOLLAR = 1_000_000;
@@ -87,6 +88,7 @@ export const SERVICE_MONTHLY_CAPS: Record<string, number> = {
   gemini: 5 * DOLLAR, // 计划没给，暂定
   meta: 10 * DOLLAR, // 计划 1.8
   resend: 0,
+  openalex: 31 * DOLLAR, // OA-01、OA-02：只用每天 $1 的免费额度（测试、正式共用），按回执记账，不买预付
 };
 
 export const CLAUDE_SHARE_MICRO = 50 * DOLLAR;
@@ -95,6 +97,7 @@ export const CLAUDE_WORKSPACE_CAP = { prod: 40 * DOLLAR, test: 10 * DOLLAR } as 
 /** 提醒里服务的叫法。 */
 export const SERVICE_LABEL: Record<string, string> = {
   claude: "Claude",
+  openalex: "OpenAlex",
   exa: "Exa",
   brave: "Brave",
   jina: "Jina",

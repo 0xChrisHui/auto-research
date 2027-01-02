@@ -131,7 +131,7 @@ export async function completeUpload(
       kind: "upload",
       job: "upload",
       status: "failed",
-      reason: "上传校验不一致",
+      reason: "校验不一致",
       ref: id,
       started_at: now.toISOString(),
       finished_at: now.toISOString(),

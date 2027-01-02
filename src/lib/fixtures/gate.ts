@@ -2,7 +2,7 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { serverDb } from "../db/server.ts";
-import { fixturesOpen } from "../runtime/environment.ts";
+import { fixturesOpen, manualEntryOpen } from "../runtime/environment.ts";
 
 export const FIXTURE_HEADER = "x-e2e-fixture-token";
 
@@ -22,4 +22,9 @@ export async function fixtureGate(request: Request): Promise<Response | null> {
   }
   if (!fixturesOpen(process.env, await serverDb().schema())) return notFound();
   return null;
+}
+
+/** 人工验收入口开没开（三个接口、/login 的按钮、/debug 的后台任务区共用）；关着时不连库。 */
+export async function manualOpen(): Promise<boolean> {
+  return manualEntryOpen(process.env, undefined) && manualEntryOpen(process.env, await serverDb().schema());
 }

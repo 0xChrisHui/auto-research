@@ -112,8 +112,10 @@ function Subscription({ view, held, now }: { view: SubscriptionView; held: HeldT
               <span className="text-muted-foreground">
                 {task.route} {task.itemId?.slice(0, 8)} {task.reason}
               </span>
-              <ActionButton path="/status/tasks" body={{ id: task.id, action: "requeue" }} label="重排" />
-              <ActionButton path="/status/tasks" body={{ id: task.id, action: "abandon" }} label="放弃" />
+              <span className="flex flex-wrap items-center gap-2">
+                <ActionButton path="/status/tasks" body={{ id: task.id, action: "requeue" }} label="重排" />
+                <ActionButton path="/status/tasks" body={{ id: task.id, action: "abandon" }} label="放弃" />
+              </span>
             </li>
           ))}
         </ul>

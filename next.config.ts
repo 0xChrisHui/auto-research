@@ -9,6 +9,18 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // jsdom 读自己目录里的资源文件，pg 带原生可选依赖，都不打进服务端包。
   serverExternalPackages: ["jsdom", "pg"],
+  // 入场码只在地址里用一次：开发服务器不打印带它的请求，页面不缓存、不带来源（计划 3.5）。
+  logging: { incomingRequests: { ignore: [/[?&]ticket=/] } },
+  headers: async () => [
+    {
+      source: "/login",
+      has: [{ type: "query", key: "ticket" }],
+      headers: [
+        { key: "Cache-Control", value: "no-store" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+      ],
+    },
+  ],
   experimental: {
     // 403、401 页面用 forbidden()、unauthorized()。
     authInterrupts: true,

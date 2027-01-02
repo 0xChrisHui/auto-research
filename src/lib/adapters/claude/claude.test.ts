@@ -1,10 +1,11 @@
 // Claude 的外部契约（CL-01～CL-17），用 src/lib/adapters/samples/claude 的合成样例。
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fittingCount, batchExpired } from "../../batches/batches.ts";
 import { UNAVAILABLE_KINDS } from "../../batches/task-state.ts";
 import { claudeCostMicro, claudeMaxCostMicro, tooLongForHaiku } from "../../budget/prices.ts";
 import { CLAUDE_MODELS } from "../../contracts/claude-routes.ts";
 import { sample } from "../../testing/samples.ts";
+import { createAdapters, type AdapterOptions } from "../index.ts";
 import { requestParams } from "./api.ts";
 import { classifyFailure, parseMessage, parseUsage, workspaceMatches } from "./parse.ts";
 import type { ClaudeRequest, Usage } from "./types.ts";
@@ -127,5 +128,45 @@ describe("Claude 响应和用量", () => {
     const haiku = requestParams(request(CLAUDE_MODELS.haiku));
     expect(haiku).not.toHaveProperty("thinking");
     expect(haiku.output_config).toEqual({});
+  });
+});
+
+describe("Claude API 通道核对响应头里的工作区", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // 用真实的 SDK，只把全局 fetch 换成按给定响应头应答的合成服务。
+  const call = (headers: Record<string, string>, env: Record<string, string> = {}) => {
+    const message = { id: "msg_0001", type: "message", role: "assistant", model: CLAUDE_MODELS.sonnet, content: [{ type: "text", text: "好" }], stop_reason: "end_turn", usage: { input_tokens: 3, output_tokens: 1 } };
+    const batch = { id: "msgbatch_0001", type: "message_batch", created_at: "2027-01-01T00:00:00Z", processing_status: "in_progress" };
+    const fetcher = vi.fn(async (url: unknown) => Response.json(String(url).includes("/batches") ? batch : message, { headers }));
+    vi.stubGlobal("fetch", fetcher);
+    const refused: string[] = [];
+    const adapters = createAdapters({
+      env: { ANTHROPIC_API_KEY: "test-key-not-real", ANTHROPIC_WORKSPACE_ID: "wrkspc_test0001", ...env },
+      mode: "sandbox",
+      mocks: {},
+      onRefused: async (service: string, refusal: string) => void refused.push(`${service}:${refusal}`),
+    } as unknown as AdapterOptions);
+    return { api: adapters.claude, refused, fetcher };
+  };
+
+  it("一致才放行；别的工作区或没带这个头，结果不采用并停用 Claude", async () => {
+    const good = call({ "anthropic-workspace-id": "wrkspc_test0001" });
+    expect(await good.api.send(request(CLAUDE_MODELS.sonnet))).toMatchObject({ ok: true, output: "好" });
+    expect(await good.api.createBatch([{ customId: "a", request: request(CLAUDE_MODELS.sonnet) }])).toMatchObject({ id: "msgbatch_0001" });
+    expect(good.refused).toEqual([]);
+
+    for (const headers of [{ "anthropic-workspace-id": "wrkspc_prod0001" }, {} as Record<string, string>]) {
+      const wrong = call(headers);
+      expect(await wrong.api.send(request(CLAUDE_MODELS.sonnet))).toMatchObject({ ok: false, errorKind: "auth_failed", stop: "workspace" });
+      await expect(wrong.api.createBatch([{ customId: "a", request: request(CLAUDE_MODELS.sonnet) }])).rejects.toMatchObject({ errorKind: "auth_failed", stop: "workspace" });
+      expect(wrong.refused).toEqual(["claude:workspace", "claude:workspace"]);
+    }
+  });
+
+  it("没配工作区 ID 时不发请求", async () => {
+    const unset = call({}, { ANTHROPIC_WORKSPACE_ID: "" });
+    await expect(unset.api.send(request(CLAUDE_MODELS.sonnet))).rejects.toThrow("缺 ANTHROPIC_WORKSPACE_ID");
+    expect(unset.fetcher).not.toHaveBeenCalled();
   });
 });

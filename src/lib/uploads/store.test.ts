@@ -42,7 +42,7 @@ describe("分片上传", () => {
     expect(await put("u2", upload.id, 0, data)).toEqual({ ok: true });
     expect(await put("u2", upload.id, 0, Buffer.from(data.toString().toUpperCase()))).toMatchObject({ status: 409 });
     expect(await complete("u2", upload.id, Buffer.from("别的内容"))).toMatchObject({ status: 422, error: "校验不一致" });
-    expect(await db.web.tx("u2", (t) => t.query("select status, reason from runs"))).toEqual([{ status: "failed", reason: "上传校验不一致" }]);
+    expect(await db.web.tx("u2", (t) => t.query("select status, reason from runs"))).toEqual([{ status: "failed", reason: "校验不一致" }]);
     const first = await complete("u2", upload.id, data);
     expect(first).toMatchObject({ ok: true, upload: { size: data.length, sha256: sha(data), status: "complete" } });
     expect(await complete("u2", upload.id, data)).toEqual(first);

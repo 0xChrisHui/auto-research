@@ -1,0 +1,33 @@
+# 一个连接一个实例，处理一行请求（计划 1.17）。以 ar-claude 身份运行，不用 sudo。
+[Unit]
+Description=调用桥（正式入口）
+CollectMode=inactive-or-failed
+
+[Service]
+User=ar-claude
+Group=ar-claude
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# 只放 CLAUDE_CODE_OAUTH_TOKEN 一行；里面出现 API key 一类的变量时桥拒绝启动。
+EnvironmentFile=/home/ar-claude/.config/ar-claude/oauth.env
+Environment=HOME=/home/ar-claude PATH=/usr/bin:/bin LANG=C.UTF-8
+ExecStart=/usr/bin/node /opt/auto-research-claude-run/bridge.ts --env prod
+RuntimeMaxSec=16min
+
+CPUQuota=100%
+MemoryMax=2G
+TasksMax=256
+# 超时清掉整个进程组。
+KillMode=control-group
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=/home/ar-claude
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictSUIDSGID=yes
+# 网络只放行出站。
+SocketBindDeny=any
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK

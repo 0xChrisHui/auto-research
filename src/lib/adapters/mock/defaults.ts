@@ -84,11 +84,14 @@ export function defaultResponse(request: HttpRequest): HttpResponse {
   }
 
   if (host === "generativelanguage.googleapis.com") {
+    if (url.pathname.endsWith(":countTokens")) return jsonResponse({ totalTokens: 1050 });
     return jsonResponse({
       candidates: [{ content: { role: "model", parts: [{ text: "模拟视频摘要" }] }, finishReason: "STOP" }],
       usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 50, totalTokenCount: 1050 },
     });
   }
+
+  if (host === "api.openalex.org") return jsonResponse({ meta: { count: 1, per_page: 1, cost_usd: 0.0001 }, results: [{ id: "https://openalex.org/W0000000001" }] });
 
   if (host === "api.resend.com") return jsonResponse({ id: `mock-mail-${short(String(requestJson(request).subject ?? ""))}` });
 

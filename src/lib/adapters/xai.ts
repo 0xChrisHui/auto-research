@@ -21,6 +21,7 @@ import { bodyText, type HttpResponse } from "./transport.ts";
 export const XAI_MODEL = "grok-4.7";
 
 const Response_ = z.object({
+  id: z.unknown().optional(),
   output: z.array(
     z.object({
       type: z.string(),
@@ -107,6 +108,7 @@ export function xai(deps: AdapterDeps) {
         citations: [...new Set([...annotated, ...(data.citations ?? [])])].filter(isPostUrl),
         costMicro,
         postsFetched: posts,
+        requestId: typeof data.id === "string" ? data.id : null,
       };
     },
   };

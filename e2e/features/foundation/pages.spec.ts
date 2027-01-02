@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expectHealthyPage } from "../../support/checks";
 import { bounds, item, topic, unique } from "../../support/data";
+import { enterWithTicket, issueTicket } from "../../support/manual";
 import { expect, test } from "../../support/test";
 import { label, ui } from "../../support/ui";
 
@@ -39,4 +40,17 @@ test("foundation 后台页：状态、预算、样板、调试", async ({ page, 
   await page.goto("/debug");
   await expect(ui(page, "debug.page.runs")).toBeVisible();
   await expectHealthyPage(page, testInfo, "debug", pageErrors);
+});
+
+test("foundation 人工验收：入场页和带后台任务区的调试页", async ({ page, request, newRun, pageErrors }, testInfo) => {
+  const ticket = await issueTicket(request);
+  newRun("manual", ticket.run);
+  await page.goto(ticket.url);
+  await expect(ui(page, "login.mock.enter")).toBeVisible();
+  await expectHealthyPage(page, testInfo, "login-ticket", pageErrors);
+
+  await enterWithTicket(page, ticket.url);
+  await page.goto("/debug");
+  await expect(ui(page, "debug.jobs.region")).toContainText("foundation.sample-ingest");
+  await expectHealthyPage(page, testInfo, "debug-manual", pageErrors);
 });

@@ -7,7 +7,7 @@ import type { JobContext } from "@/lib/contracts/context";
 import type { JobResult } from "@/lib/contracts/registry";
 import type { Tx } from "@/lib/db/types";
 import { reportLocalStatus } from "@/lib/reports/local";
-import { decideRelease } from "@/lib/release/decide";
+import { recordRelease } from "@/lib/release/record";
 import { JobFailure } from "@/lib/runner/run-job";
 
 function payload<T extends z.ZodType>(context: JobContext, schema: T): z.infer<T> {
@@ -108,31 +108,8 @@ async function syntheticProbe(context: JobContext): Promise<JobResult> {
 export async function releaseProbe(context: JobContext): Promise<JobResult> {
   fixtureOnly(context);
   const input = payload(context, z.strictObject({ commit: z.string().regex(/^[0-9a-f]{40}$/), migrationOk: z.boolean(), smokeOk: z.boolean() }));
-  const current = await context.db.tx((t) =>
-    t.one<{ commit_sha: string }>("select commit_sha from releases where status = 'switched' order by seq desc limit 1"),
-  );
-  const decision = decideRelease({ ...input, current: current?.commit_sha ?? null });
-  await context.db.tx((t) =>
-    t.insert("releases", {
-      commit_sha: input.commit,
-      status: decision.status,
-      migration_ok: input.migrationOk,
-      smoke_ok: input.smokeOk,
-      previous_sha: decision.previous,
-      reason: decision.reason,
-      switched_at: decision.status === "switched" ? context.now().toISOString() : null,
-      fixture_run: context.run,
-    }),
-  );
-  if (decision.status === "kept_migration" || decision.status === "kept_smoke") {
-    await context.notify({
-      kind: "failure",
-      key: `release:${input.commit}:${decision.status}`,
-      title: decision.status === "kept_migration" ? "迁移没成功，保持旧版本" : "冒烟没过，保持旧版本",
-      body: `提交 ${input.commit.slice(0, 7)}：${decision.reason}。`,
-    });
-  }
-  return { outcome: "done", reason: decision.reason };
+  const { reason } = await recordRelease(context, input);
+  return { outcome: "done", reason };
 }
 
 export async function notifyProbe(context: JobContext): Promise<JobResult> {

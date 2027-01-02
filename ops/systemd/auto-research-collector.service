@@ -1,0 +1,36 @@
+# 采集器一轮（计划 1.1、3.1 第 9 项）：定时器拉起，干完就停。装法见同目录 README.md。
+[Unit]
+Description=auto-research 采集器（一轮）
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ar-collector
+Group=ar-collector
+# 只有正式采集器用户能连调用桥的正式套接字（计划 1.17）。
+SupplementaryGroups=ar-claude-prod
+WorkingDirectory=/home/ar-collector/current
+EnvironmentFile=/home/ar-collector/.config/auto-research/collector.env
+Environment=AR_ENV=production HOME=/home/ar-collector
+ExecStart=/usr/bin/node node_modules/tsx/dist/cli.mjs --conditions=react-server src/lib/runner/cli.ts tick --host server
+# 一轮最多跑 14 分钟（运行器自己停），这里是兜底。
+TimeoutStartSec=16min
+
+CPUQuota=100%
+MemoryMax=1G
+TasksMax=256
+KillMode=control-group
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+# 代码和依赖只读，只有状态目录可写。
+BindReadOnlyPaths=/home/ar-collector
+BindPaths=/home/ar-collector/state
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictSUIDSGID=yes
+# 网络只放行出站。
+SocketBindDeny=any
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK

@@ -1,0 +1,20 @@
+# 调用桥配置：复制到 /etc/auto-research/claude-run.conf（root 所有、644）。不含任何密钥。
+
+# 正式入口的夜间窗口和它的时区（改成你的时区，例如 Europe/London）。
+WINDOW_START=01:00
+WINDOW_END=07:00
+TIMEZONE=UTC
+# 正式入口每天最多调几次；测试入口只按场次计。
+PROD_DAILY_CAP=150
+# 单次调用超时（秒）和最大轮数。
+TIMEOUT_SECONDS=600
+MAX_TURNS=3
+# 登记的命令行版本：填 `claude --version` 打出的版本号。版本对不上时桥停下（CC-16）。
+PINNED_VERSION=<装好的版本号>
+# 凭证签发日期（YYYY-MM-DD）：第 330 天起每天提醒换凭证。
+TOKEN_ISSUED_ON=
+CLAUDE_BIN=/home/ar-claude/.local/bin/claude
+STATE_DIR=/home/ar-claude/state
+WORK_DIR=/home/ar-claude/work
+CLAUDE_CONFIG_DIR=/home/ar-claude/.claude-run
+SESSIONS_DIR=/etc/auto-research/claude-run.sessions

@@ -721,8 +721,7 @@ create policy mock_records_worker on mock_records for all to :"worker_role" usin
 -- 跨运行的少数几次查找（计划里写成 security definer 函数；迁移检查器不收函数，改成只给 web 角色的窄策略，
 -- 由 TS 函数在一个事务里设好查找键再读一行）。
 create policy api_tokens_web_lookup on api_tokens for select to :"web_role" using (token_hash = nullif(current_setting('app.token_lookup', true), ''));
-create policy fixture_runs_web_lookup on fixture_runs for select to :"web_role" using (kind = nullif(current_setting('app.fixture_list_kind', true), '') or run = nullif(current_setting('app.fixture_claim', true), ''));
-create policy fixture_runs_web_claim on fixture_runs for update to :"web_role" using (run = nullif(current_setting('app.fixture_claim', true), '')) with check (run = nullif(current_setting('app.fixture_claim', true), ''));
+create policy fixture_runs_web_lookup on fixture_runs for select to :"web_role" using (kind = nullif(current_setting('app.fixture_list_kind', true), ''));
 create policy manual_tickets_web_lookup on manual_tickets for select to :"web_role" using (ticket_hash = nullif(current_setting('app.ticket_lookup', true), ''));
 create policy manual_tickets_web_consume on manual_tickets for update to :"web_role" using (ticket_hash = nullif(current_setting('app.ticket_lookup', true), '')) with check (ticket_hash = nullif(current_setting('app.ticket_lookup', true), ''));
 

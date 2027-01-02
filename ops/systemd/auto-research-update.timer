@@ -1,0 +1,10 @@
+[Unit]
+Description=每 30 分钟检查一次 auto-research 新版本
+
+[Timer]
+OnCalendar=*:5/30
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

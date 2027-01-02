@@ -68,6 +68,8 @@ export function brave(deps: AdapterDeps) {
           publishedAt: result.page_age ?? null,
         })),
         moreAvailable: data.query?.more_results_available ?? false,
+        // 限速头是逗号分隔多值：每秒、每月（组织级限速有第三个）（BRV-04）。
+        rateLimit: Object.fromEntries(["limit", "remaining", "reset"].map((name) => [name, header(response, `x-ratelimit-${name}`) ?? null])),
       };
     },
   };
