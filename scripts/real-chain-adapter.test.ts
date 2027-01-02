@@ -143,5 +143,6 @@ describe("最小真实链路适配器", () => {
     expect(readers.length).toBeGreaterThan(0);
     expect(readers).not.toContain("main");
     expect(requests.filter((line) => line.endsWith("/api/auth/sign-in/email"))).toHaveLength(2);
-  });
+    // 起真实子进程走完整条链路：4 核机器上单跑约 13 秒，和全套并行时超过过默认的 20 秒。
+  }, 90_000);
 });
