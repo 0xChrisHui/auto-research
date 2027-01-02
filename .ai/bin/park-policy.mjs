@@ -78,7 +78,7 @@ export const FOUNDATION_NOTE = 'docs/decisions/foundation.md';
 const ERRATUM = /^e2e\/acceptance\/(?!delivered\/).+\.spec\.ts$/;
 // 地基修订不许碰的：其他窄类（锁定用例、夹具、类型、迁移）、护栏、计划和授权。
 const NOT_REPAIR = [/^e2e\/acceptance\//, /^e2e\/fixtures\//, /^db\//, /^\.github\//, /^\.ai\//, /^\.claude\//, /^\.codex\//, /^\.gemini\//,
-  /^(?:AGENTS|CLAUDE|GEMINI)\.md$/, /^docs\/(?:tier\.md|review-scope\.md|modules\.json|plan\.md|questionnaire\.md)$/, /^docs\/ops\//];
+  /^(?:AGENTS|CLAUDE|GEMINI)\.md$/, /^docs\/(?:tier\.md|review-scope\.md|modules\.json|plan\.md|questionnaire\.md|contract-gaps\.md)$/, /^docs\/ops\//];
 
 // 改动 [{ status: 'A'|'M'|'D', path }] 是哪一种：{ kind } 或 { kind: null, path: <第一个不合的路径> }。
 // matches(path, pattern) 用 .github/scripts/path-pattern.mjs 的 matchesPathPattern；foundationPaths 是 main 上 docs/modules.json 里 foundation 的 writablePaths。
