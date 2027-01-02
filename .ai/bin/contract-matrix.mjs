@@ -371,7 +371,7 @@ function readSpecs(root) {
 }
 
 function lsFiles(root) {
-  const r = spawnSync("git", ["-C", root, "ls-files", "--", "src/app", "middleware.ts", "proxy.ts", "src/middleware.ts", "src/proxy.ts"], { encoding: "utf8", maxBuffer: 16 * 1024 ** 2 });
+  const r = spawnSync("git", ["-C", root, "ls-files", "--", "src/app", "middleware.ts", "proxy.ts", "src/middleware.ts", "src/proxy.ts"], { encoding: "utf8", maxBuffer: 16 * 1024 ** 2, windowsHide: true });
   if (r.status !== 0) throw new Error("git ls-files failed");
   return r.stdout.split("\n").filter(Boolean);
 }

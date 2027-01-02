@@ -620,14 +620,14 @@ describe("--make-sync 与预演（S-1 的预演一半、S-9、S-12）", () => {
     w.mainCommit({ "docs/plan.md": "# plan 2\n" });
     w.repo.git("reset", "--hard");
     const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@e.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@e.invalid" };
-    const ok = spawnSync(process.execPath, [script, "--make-sync", "9"], { cwd: w.repo.dir, encoding: "utf8", env });
+    const ok = spawnSync(process.execPath, [script, "--make-sync", "9"], { cwd: w.repo.dir, encoding: "utf8", env, windowsHide: true });
     assert.equal(ok.status, 0, ok.stderr);
     assert.match(ok.stdout, /已切出 sync\/main-9/);
     assert.match(ok.stdout, /同步 docs\/plan\.md/);
     assert.match(ok.stdout, /git push -u origin sync\/main-9/);
-    assert.equal(spawnSync(process.execPath, [script, "--make-sync", "x"], { cwd: w.repo.dir, encoding: "utf8", env }).status, 2);
-    assert.equal(spawnSync(process.execPath, [script, "--make-sync"], { cwd: w.repo.dir, encoding: "utf8", env }).status, 2);
-    assert.equal(spawnSync(process.execPath, [script, "--make-sync", "9"], { cwd: w.repo.dir, encoding: "utf8", env }).status, 1, "分支已存在");
+    assert.equal(spawnSync(process.execPath, [script, "--make-sync", "x"], { cwd: w.repo.dir, encoding: "utf8", env, windowsHide: true }).status, 2);
+    assert.equal(spawnSync(process.execPath, [script, "--make-sync"], { cwd: w.repo.dir, encoding: "utf8", env, windowsHide: true }).status, 2);
+    assert.equal(spawnSync(process.execPath, [script, "--make-sync", "9"], { cwd: w.repo.dir, encoding: "utf8", env, windowsHide: true }).status, 1, "分支已存在");
   });
 
   test("S-9：来源过期（Mg 之后 main 又改了同一文件得 Mg2；同步分支是从 Mg 切的）：预演拒，原因同步来源已过期；发布链用合并当时的来源仍认", () => {
@@ -1066,6 +1066,7 @@ describe("checkReleasePr：合并结果保留 main 现有的 .github（R-1 到 R
   describe("命令行：release-preview.mjs release-check <头SHA>（目标是 origin 上 main 的当前头）", () => {
     const run = (repo, args, outputFile) => spawnSync(process.execPath, [script, "release-check", ...args], {
       cwd: repo.dir, encoding: "utf8", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...(outputFile ? { GITHUB_OUTPUT: outputFile } : {}) },
+      windowsHide: true,
     });
     const outputOf = (repo) => join(repo.dir, ".git", "github-output-" + counter++);
     test("通过：退出 0，不打印原因；把取到的 main 头写进 $GITHUB_OUTPUT 的 target=", () => {
@@ -1118,6 +1119,7 @@ describe("checkReleasePr：合并结果保留 main 现有的 .github（R-1 到 R
   describe("R-5 到 R-7：发布 PR 的判定用 main 的当前头，不用事件快照；绿灯绑定目标（修复 1，审查发现 1）", () => {
     const run = (repo, variables, outputFile) => spawnSync(process.execPath, [script, ...workflowReleaseCheckArgs(variables)], {
       cwd: repo.dir, encoding: "utf8", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_OUTPUT: outputFile },
+      windowsHide: true,
     });
     // 场景：main M0(guard v1) → Mg(guard v2)；integration 同步了 v2（S）后又合了板块 I2（PR 头）。PR 事件发生时 main 的头是 Mg（事件快照 base.sha）。
     // 之后 main 前进：Mg2 把 guard.yml 撤回成 v1（或别的前进），PR 头不变，GitHub 不会因此重发事件，旧的 guard 绿灯还挂在 I2 上。

@@ -228,17 +228,17 @@ describe("命令行", () => {
     const { repo, bin } = buildFixture(dir);
     const env = { ...process.env, PATH: bin + ":" + process.env.PATH };
     const script = join(aiBin, "run-report.mjs");
-    const run = (...files) => execFileSync("node", [script, ...files.flatMap((file) => ["--ledger", file]), "--at", LATE, "--out", "-"], { cwd: repo, env, encoding: "utf8" });
+    const run = (...files) => execFileSync("node", [script, ...files.flatMap((file) => ["--ledger", file]), "--at", LATE, "--out", "-"], { cwd: repo, env, encoding: "utf8", windowsHide: true });
     assert.equal(run("a.json", "b.json"), run("b.json", "a.json"));
   });
 });
 
 // ── report-facts.sh（真实的 bash 与 git；缺少时整组 skip） ──
-const probe = spawnSync("bash", ["-c", "command -v git >/dev/null && command -v awk >/dev/null && echo ok"], { encoding: "utf8" });
+const probe = spawnSync("bash", ["-c", "command -v git >/dev/null && command -v awk >/dev/null && echo ok"], { encoding: "utf8", windowsHide: true });
 const bashSkip = probe.status === 0 && probe.stdout.trim() === "ok" ? false : "没有可用的 bash、git、awk";
 
 describe("report-facts.sh", { skip: bashSkip }, () => {
-  const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   function world(name) {
     const dir = fixture(name);
     const repo = join(dir, "repo");
@@ -257,7 +257,7 @@ describe("report-facts.sh", { skip: bashSkip }, () => {
     git(repo, "commit", "-q", "-m", "scripts");
     const facts = join(dir, "facts.md");
     writeFileSync(facts, renderFacts(build()));
-    const sh = (...args) => spawnSync("bash", [posix(join(repo, ".ai", "bin", "report-facts.sh")), ...args], { cwd: repo, encoding: "utf8" });
+    const sh = (...args) => spawnSync("bash", [posix(join(repo, ".ai", "bin", "report-facts.sh")), ...args], { cwd: repo, encoding: "utf8", windowsHide: true });
     return { repo, facts, sh, status: () => git(repo, "status", "--porcelain", "--untracked-files=all").trim() };
   }
 
@@ -316,6 +316,7 @@ describe("report-facts.sh", { skip: bashSkip }, () => {
   // 从模板里运行 delivery.sh（它旁边有 delivery-base.mjs 和 .github/scripts/tier.mjs），工作目录是夹具仓库
   const delivery = (w, ...args) => spawnSync("bash", [posix(join(aiBin, "delivery.sh")), ...args], {
     cwd: w.repo, encoding: "utf8", env: { ...process.env, CEZ_BRANCH: "report/2026-12-14", CEZ_BASE: "integration" },
+    windowsHide: true,
   });
 
   test("R-11d AI 自己 commit 了额外文件、工作区看上去干净：check 退出 1；reset 回到起始提交，额外提交消失，事实表重建", () => {
@@ -342,7 +343,7 @@ describe("report-facts.sh", { skip: bashSkip }, () => {
     const start = head(w);
     git(w.repo, "update-ref", "refs/remotes/origin/integration", start);
     const env = { ...process.env, CEZ_BASE: "integration" };
-    const verify = () => spawnSync("bash", [posix(join(w.repo, ".ai", "bin", "report-facts.sh")), "verify"], { cwd: w.repo, encoding: "utf8", env });
+    const verify = () => spawnSync("bash", [posix(join(w.repo, ".ai", "bin", "report-facts.sh")), "verify"], { cwd: w.repo, encoding: "utf8", env, windowsHide: true });
     // 只改报告的提交：放行
     writeFileSync(join(w.repo, "docs", "run-report.md"), readFileSync(join(w.repo, "docs", "run-report.md"), "utf8").replace("（AI 待写）", "叙述"));
     git(w.repo, "add", "docs/run-report.md");
@@ -373,7 +374,7 @@ describe("report-facts.sh", { skip: bashSkip }, () => {
   test("R-11f verify：起始提交不在交付分支上、已提交的事实块被改、没有记录起始提交：都退出 1", () => {
     const w = world("verify");
     const env = { ...process.env, CEZ_BASE: "integration" };
-    const run = (...args) => spawnSync("bash", [posix(join(w.repo, ".ai", "bin", "report-facts.sh")), ...args], { cwd: w.repo, encoding: "utf8", env });
+    const run = (...args) => spawnSync("bash", [posix(join(w.repo, ".ai", "bin", "report-facts.sh")), ...args], { cwd: w.repo, encoding: "utf8", env, windowsHide: true });
     w.sh("install", "--from", w.facts);
     const start = head(w);
     git(w.repo, "update-ref", "refs/remotes/origin/integration", start);

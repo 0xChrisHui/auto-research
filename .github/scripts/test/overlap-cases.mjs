@@ -107,7 +107,7 @@ function build(name, { head, integration, list = listText } = {}) {
 }
 
 function run(world, ...args) {
-  const result = spawnSync(process.execPath, [cli, ...args], { cwd: world.repo.dir, encoding: "utf8" });
+  const result = spawnSync(process.execPath, [cli, ...args], { cwd: world.repo.dir, encoding: "utf8", windowsHide: true });
   return { code: result.status, out: result.stdout, err: result.stderr };
 }
 

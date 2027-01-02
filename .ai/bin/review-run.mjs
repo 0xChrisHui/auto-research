@@ -10,12 +10,15 @@
 //   node .ai/bin/review-run.mjs arbitrate (<PR> | --local-commit) [--author <family>] [--cli auto|claude|codex] [--wait-minutes <n>]
 // 退出码（全卷唯一一张表；云端图、本地目标文件、提示词都照它写）：
 //   0 approve 且状态已签发（submit-local、exempt 为签发成功；不需要审查的类别、已签发过的批准也是 0）
+//   3 代码审查通过但还没签发：端到端测试还没通过或报告没出（本地版审查和它同时进行），或界面核对这次没做成；过后再运行同一条命令
 //   5 后台作业还在运行（原样再运行同一条命令）
-//   10 changes；11 human；12 更严清单在两个不同的被审提交上都给过 changes，这一轮仍是 changes
+//   10 changes；11 human；12 更严清单（或地基）在两个不同的被审提交上都给过 changes，这一轮仍是 changes；
+//      分块审查时按块算：同一块在三个不同的被审提交上都要求修改，或分块审查已经修了 MAX_CHUNKED_FIX_ROUNDS 轮仍是 changes
 //   20 审查做不了（没有合规的审查者、两次调用都失败、两次格式都不对、作者家族不明或对不上、工作区与 PR 不符、回执超长、本地预校验不过）
 //   21 回执提交或签发失败（触发失败、等不到运行、运行被取消、签发结果与回执不符）
 //   2 用法错误
-//   repro：0 至少一条必修项复现了（进修复、计失败次数）；10 没有一条复现（交 arbitrate、不计次数）。arbitrate：0 至少一条维持（进修复、不计次数）；10 全部驳回（同一提交重审）；11 这个任务已仲裁两次。
+//   repro：0 每一条都复现了、也没有异议（进修复、计失败次数）；10 有没确认复现的或有异议的（交 arbitrate）。
+//   arbitrate：4 有要修的、里面有复现了的（进修复、计失败次数）；0 要修的全是仲裁维持的（进修复、不计次数）；10 没有要修的（同一提交重审）；11 仲裁次数用完了。
 // 不检出、不执行 PR 的代码：开工先 git fetch origin，把 origin/main 固定成一个提交号，提示词、档位、执行器都按这个提交号读（不读会前进的 origin/main）；
 // 运行中的脚本及它全部的本地依赖（按 main 上的文本逐层数出来的 import 闭包，不只入口和 review-record.mjs）与 main 上的逐字不同时，改跑 main 固定提交上的可信副本
 // （导出在 <git 公共目录>/review-trusted/<提交号>/，由 trusted-export.mjs 写临时目录、改名放到位、复用前逐项核对内容；防失误，不防恶意）。
@@ -23,15 +26,16 @@
 // 只导入 ./trusted-export.mjs 与 ../../.github/scripts/ 下的 review-record.mjs、tier.mjs、change-classes.mjs（可信副本走查）与 node: 模块；外部调用全部经 io，gh、git、审查命令行都用参数数组，不经 shell。
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, resolve } from "node:path";
+import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ensureTrustedCopy as exportTrustedCopy } from "./trusted-export.mjs";
 import { strictReviewTriggers } from "../../.github/scripts/change-classes.mjs";
 import {
-  CLI_FAMILY, FAMILIES, arbitrationEntries, arbitrationRecorded, blobReaderGit, defaultIo as recordDefaultIo, findingKey, kindOf, listChanges, openMustKeys, originalReceipt, parseReviewerOutput,
-  readLatestStatus, readReviewRecord, requiredChecklist, reviewRequired, sameFamilyAllowed, statusOf, validateArbitration, validateExempt, validateReceipt,
+  CLI_FAMILY, FAMILIES, MAX_RECEIPT_CHARS, REVIEW_LIMITS, arbitrationEntries, arbitrationRecorded, blobReaderGit, defaultIo as recordDefaultIo, findingKey, kindOf, listChanges,
+  openMustKeys, originalReceipt, parseReviewerOutput, readLatestStatus, readReviewRecord, requiredChecklist, reviewRequired, sameFamilyAllowed, statusOf, validateArbitration,
+  validateExempt, validateReceipt,
 } from "../../.github/scripts/review-record.mjs";
 import { deliveryBranchFor, readTier } from "../../.github/scripts/tier.mjs";
 
@@ -85,8 +89,41 @@ export function defaultIo(env = process.env) {
       const result = spawnSync(command, args, {
         cwd: cwd ?? base.root, env: childEnv ?? env, input, encoding: "utf8", timeout: timeoutMs, maxBuffer: 256 * 1024 ** 2, windowsVerbatimArguments,
         stdio: inherit ? ["inherit", "inherit", "inherit"] : ["pipe", "pipe", "pipe"],
+        windowsHide: true,
       });
       return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "", signal: result.signal ?? null, error: result.error ? String(result.error.message) : null };
+    },
+    // 异步版（分块审查几块同时跑时用）：结果的形状同 spawn；超时先发 SIGTERM，signal 记 SIGTERM。
+    spawnAsync(command, args, { cwd, env: childEnv, input, timeoutMs, windowsVerbatimArguments } = {}) {
+      return new Promise((done) => {
+        let stdout = "";
+        let stderr = "";
+        let timedOut = false;
+        let timer = null;
+        let settled = false;
+        const finish = (result) => {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          done(result);
+        };
+        let child;
+        try {
+          child = spawn(command, args, { cwd: cwd ?? base.root, env: childEnv ?? env, windowsVerbatimArguments, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+        } catch (error) {
+          finish({ status: null, stdout: "", stderr: "", signal: null, error: String(error?.message ?? error) });
+          return;
+        }
+        child.stdout.setEncoding("utf8");
+        child.stderr.setEncoding("utf8");
+        child.stdout.on("data", (chunk) => { stdout += chunk; });
+        child.stderr.on("data", (chunk) => { stderr += chunk; });
+        child.on("error", (error) => finish({ status: null, stdout, stderr, signal: null, error: String(error?.message ?? error) }));
+        child.on("close", (code, signal) => finish({ status: code, stdout, stderr, signal: timedOut ? "SIGTERM" : signal ?? null, error: null }));
+        if (timeoutMs) timer = setTimeout(() => { timedOut = true; child.kill("SIGTERM"); }, timeoutMs);
+        child.stdin.on("error", () => {});
+        child.stdin.end(input ?? "");
+      });
     },
     spawnDetached(command, args, { cwd, env: childEnv, logFile }) {
       const fd = openSync(logFile, "a");
@@ -138,6 +175,10 @@ const writeJson = (path, value) => {
 };
 const reviewRoot = (io) => join(io.root, "local", "review");
 const taskDir = (io, task) => join(reviewRoot(io), task);
+
+// 地基的分支：第一次交付是 stage-0；驾驶舱每次运行都开新分支，已有 stage-0 时返修起成 stage-0-<后缀>（delivery.sh scope 把它对到 origin/stage-0 上，
+// land 再快进推回 stage-0）。本地提交模式两种都认，任务名、回执里的 headRef 一律是 stage-0。judge.mjs 也用它。
+export const isFoundationBranch = (branch) => branch === "stage-0" || /^stage-0-[A-Za-z0-9._-]{1,60}$/.test(String(branch ?? ""));
 
 // 作业键与目录用的任务名：module/<id> → <id>；fix/<id>-<n> → <id>-fix-<n>；stage-0 → stage-0；其余把 / 换成 -。
 export function taskOf(headRef) {
@@ -204,8 +245,10 @@ export function parseArgs(argv) {
   let pr = null;
   if (positional.length > 1) throw new Stop(2, "usage", "多余的参数");
   if (positional.length === 1) {
-    if (!PR_NUMBER.test(positional[0])) throw new Stop(2, "usage", "PR 编号要是正整数");
-    pr = Number(positional[0]);
+    // 云端地基图从 delivery.sh pr 的输出取编号（{{nodes.pr.output}}），前后可能带空白。
+    const raw = positional[0].trim();
+    if (!PR_NUMBER.test(raw)) throw new Stop(2, "usage", "PR 编号要是正整数");
+    pr = Number(raw);
   }
   const local = flags["local-commit"] === true;
   const needsPr = ["review", "repro", "arbitrate"].includes(cmd) ? !local : ["submit-local", "prepare-manual", "exempt"].includes(cmd);
@@ -233,7 +276,8 @@ export function ensureTrustedCopy(io, mainSha) {
   return exportTrustedCopy({ git: (args) => io.git(args), base: trustedBase(io), mainSha, randomHex: (length) => io.randomHex(length) });
 }
 
-// 文本里的本地 import（相对路径）：静态引入、再导出、裸引入、动态引入四种写法。这里不写带引号的示例：下面的扫描按全文匹配，注释里的示例也会被当成依赖。
+// 文本里的本地导入：import … from、export … from、只为副作用的 import、动态 import()，路径以 ./ 或 ../ 开头。
+// 扫的是全文，不分注释和代码（宁可多算、不能漏算：漏算一个依赖，任务分支改了它也不会改跑可信副本）。所以闭包里各脚本的注释不要写带引号的相对路径：main 上没有那个文件时，自检会以 trusted-missing 拦下每一次审查。
 export function localImports(text) {
   const found = new Set();
   for (const pattern of [/\b(?:import|export)\s[^"'`;]*?\bfrom\s*["']([^"']+)["']/g, /\bimport\s*["']([^"']+)["']/g, /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g]) {
@@ -288,6 +332,61 @@ function readPrompt(io, name) {
   return text;
 }
 
+// ───────── 审查收敛：必修范围、问题类别、同类扫查 ─────────
+// 同一类问题扫过全板块之后再冒出来的 P2、P3 只记成建议是有意的：不然返修永远收不了口；P1 和没修好的必修项照样挡合并。
+
+// 项目自定的必修范围：origin/main 上的 docs/review-scope.md（使用者的文件，不在就是没定，照清单原样审）。截到 3000 字。
+function readScope(io) {
+  const text = tryGit(io, ["show", `${mainRev(io)}:docs/review-scope.md`]);
+  return text === null || text.trim() === "" ? null : text.trim().slice(0, 3000);
+}
+
+const CATEGORY = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const categoryOf = (item) => {
+  const value = typeof item?.category === "string" ? item.category.trim().toLowerCase() : "";
+  return CATEGORY.test(value) ? value : null;
+};
+
+// 这一轮必修项的类别（审查者可选写的 category 字段；它不进回执，只写进这一轮目录的 categories.json）。
+export function mustCategories(findings) {
+  return (findings ?? []).filter((item) => item && typeof item === "object" && item.kind === "must")
+    .map((item) => ({ id: String(item.id ?? ""), severity: String(item.severity ?? ""), category: categoryOf(item) }));
+}
+
+// 本轮必修项里、之前某一轮的必修项也有过的类别（排好序，去重）。earlier：[[{ category }…]…]。
+export function repeatedCategories(current, earlier) {
+  const seen = new Set(earlier.flat().map((item) => item?.category).filter(Boolean));
+  return [...new Set(current.map((item) => item.category).filter((category) => category && seen.has(category)))].sort();
+}
+
+// 本任务轮次号小于 round、审的是当前头的祖先（priorRounds：redo 之后的旧分支不算）的各轮：必修类别与已要求扫查过的类别。
+// 算"第二次出现"时只看审别的提交的那几轮（同一提交重审，例如仲裁之后，不算作者又犯了一次）。
+function earlierRounds(io, task, round, head) {
+  const rounds = priorRounds(io, task, head).filter((item) => item.round < round);
+  const categories = rounds.filter((item) => item.receipt.headSha !== head)
+    .map((item) => readJson(join(item.dir, "categories.json"))?.musts ?? []);
+  const swept = [...new Set(rounds.flatMap((item) => readJson(join(item.dir, "sweep.json"))?.categories ?? []))].sort();
+  return { categories, swept };
+}
+
+// 提示词里的收敛一节：项目的必修范围；这个任务前几轮的必修类别；已要求按类别扫过的，这一轮只收新出现的 P1。
+export function convergenceSection({ scope, categories, swept }) {
+  const lines = [];
+  if (scope) {
+    lines.push("## 本项目的必修范围（origin/main 的 docs/review-scope.md）", "", scope, "",
+      "只有落在上面范围里的问题写成 must；范围之外的写成 suggest，gate 填 F2-testnet。");
+  }
+  const seen = [...new Set(categories.flat().map((item) => item?.category).filter(Boolean))].sort();
+  if (seen.length) {
+    lines.push("", "## 这个任务前几轮必修项的类别", "", seen.join("、"));
+  }
+  if (swept.length) {
+    lines.push("", "## 收敛规则：已按类别扫过 " + swept.join("、"),
+      "作者已经按这些类别把整个板块扫过一遍并一次修完。这些类别里新冒出来的 P2、P3 写成 suggest（gate F2-testnet）；P1 照常写成 must。前几轮的必修项还没修好的，照原样再写成 must（不因为收敛降级）。");
+  }
+  return lines.join("\n").trim();
+}
+
 // ───────── 取 PR、档位、类别 ─────────
 
 function tierIoOf(io) {
@@ -333,7 +432,7 @@ function gatherTarget(io, { pr: number, local, detached }) {
   if (local) {
     const branch = tryGit(io, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim();
     const head = tryGit(io, ["rev-parse", "HEAD"])?.trim();
-    if (branch !== "stage-0" || !SHA40.test(String(head))) throw new Stop(20, "worktree-mismatch", "当前分支不是 stage-0");
+    if (!isFoundationBranch(branch) || !SHA40.test(String(head))) throw new Stop(20, "worktree-mismatch", "当前分支不是 stage-0（或驾驶舱给地基返修开的 stage-0-<后缀>）");
     if (io.git(["status", "--porcelain"]).trim() !== "") throw new Stop(20, "worktree-mismatch", "工作区不干净");
     const baseSha = mainRev(io);
     const diffBase = io.git(["merge-base", mainRev(io), "HEAD"]).trim();
@@ -366,17 +465,21 @@ function gatherTarget(io, { pr: number, local, detached }) {
   return target;
 }
 
-// 工作树：不带 --detached 时要求 HEAD 等于 PR 头、工作区干净、cezar-ci-head 若存在也等于 HEAD；带 --detached 时建一个分离工作树，审完删除。
+// 工作树：不带 --detached 时要求 HEAD 等于 PR 头、工作区干净（云端版另要求 cezar-ci-head 若存在也等于 HEAD；本地版审查和端到端测试同时进行，不看它，
+// 合并脚本另外核对必过检查）；带 --detached 时建一个分离工作树，审完删除。
 function prepareWorktree(io, target) {
   if (target.mode !== "pr") return;
   if (!target.detached) {
     const head = tryGit(io, ["rev-parse", "HEAD"])?.trim();
-    if (head !== target.headSha) throw new Stop(20, "worktree-mismatch", "HEAD 不是 PR 当前提交");
+    // 报错里给出两种接着做的办法：把这个工作树对到 PR 头，或者加 --detached 让脚本自己检出一个临时工作树来审（脚本驱动审查时用后者）。
+    if (head !== target.headSha) {
+      throw new Stop(20, "worktree-mismatch", "HEAD 不是 PR 当前提交 " + target.headSha.slice(0, 12) + "：在 " + target.headRef + " 的任务工作树里运行 git fetch origin " +
+        target.headRef + " && git merge --ff-only FETCH_HEAD 再重跑；或者在这条命令后加 --detached，脚本自己检出 PR 头到临时工作树来审");
+    }
     if ((tryGit(io, ["status", "--porcelain"]) ?? "x").trim() !== "") throw new Stop(20, "worktree-mismatch", "工作区不干净");
-    const marker = tryGit(io, ["rev-parse", "--git-path", "cezar-ci-head"])?.trim();
-    if (marker) {
-      const path = resolve(io.root, marker);
-      if (existsSync(path) && readFileSync(path, "utf8").trim() !== head) throw new Stop(20, "worktree-mismatch", "cezar-ci-head 与 HEAD 不一致");
+    if (target.executor === "cloud") {
+      const recorded = ciHead(io);
+      if (recorded !== null && recorded !== head) throw new Stop(20, "worktree-mismatch", "cezar-ci-head 与 HEAD 不一致");
     }
     return;
   }
@@ -448,6 +551,51 @@ function section(index, title, body) {
 
 const E2E_DIRS = Object.freeze(["e2e/acceptance/", "e2e/support/", "e2e/fixtures/"]);
 
+// wait-checks.sh 记下的"必过检查全部通过"的提交号；没有返回 null。
+function ciHead(io) {
+  const marker = tryGit(io, ["rev-parse", "--git-path", "cezar-ci-head"])?.trim();
+  const path = marker ? resolve(io.root, marker) : null;
+  return path && existsSync(path) ? readFileSync(path, "utf8").trim() : null;
+}
+
+// 同一提交的 e2e 报告下载到 <轮目录>/e2e；返回 { ok, text }，text 是材料第 5 节的说明。
+// 产物里要有测试的东西才算报告：测试没跑起来时只有部署记录（e2e-binding.json）。
+const hasReport = (root) => existsSync(root) && readdirSync(root, { recursive: true })
+  .some((name) => basename(String(name)) !== "e2e-binding.json" && statSync(join(root, String(name))).isFile());
+
+function fetchE2e(io, target, dir) {
+  const listed = io.gh(["run", "list", "--commit", target.headSha, "--workflow", "e2e.yml", "--event", "deployment_status", "--json", "databaseId,conclusion", "--limit", "5"]);
+  let first = null;
+  try {
+    first = JSON.parse(listed.stdout)[0] ?? null;
+  } catch {
+    first = null;
+  }
+  if (!first) return { ok: false, text: "未取到：这个提交没有 e2e 运行。清单第 9 条按“无法核对”处理，不因此给 must。" };
+  const into = join(dir, "e2e");
+  rmSync(into, { recursive: true, force: true });
+  mkdirSync(into, { recursive: true });
+  const got = io.gh(["run", "download", String(first.databaseId), "--name", "playwright-" + target.headSha, "--dir", into]);
+  if (got.status !== 0) return { ok: false, text: `未取到：下载运行 ${first.databaseId} 的报告失败。清单第 9 条按“无法核对”处理，不因此给 must。` };
+  return hasReport(into) ? { ok: true, text: `运行 ${first.databaseId}（结论 ${first.conclusion}）的报告已下载到 ${into}` }
+    : { ok: false, text: `未取到：运行 ${first.databaseId} 的产物里没有测试结果（测试没跑起来）。清单第 9 条按“无法核对”处理，不因此给 must。` };
+}
+
+// 端到端测试的报告还会不会来：只有本地版和它同时审查时才可能。极简档里 e2e 不是必过检查，不为它等；必过检查全过（wait-checks.sh 记了号）或 e2e 那项已经通过（跳过），报告就是定了的。
+// e2e 失败的会重跑（预览槽位、网络），不算定了：接着等。
+const E2E_DONE = new Set(["SUCCESS", "SKIPPED", "NEUTRAL"]);
+function screensMayCome(io, target) {
+  if (target.mode !== "pr" || target.executor === "cloud" || target.kind !== "module" || target.tier === "minimal" || ciHead(io) === target.headSha) return false;
+  let rows = [];
+  try {
+    rows = JSON.parse(io.gh(["pr", "checks", String(target.pr), "--json", "name,state,link"]).stdout);
+  } catch {
+    rows = [];
+  }
+  const e2e = rows.filter((row) => row.name === "e2e");
+  return e2e.length === 0 || e2e.some((row) => !E2E_DONE.has(row.state));
+}
+
 function buildMaterials(io, target, dir) {
   const parts = ["# 审查材料\n"];
   parts.push(section(1, "PR 描述", target.body.slice(0, 20000)));
@@ -461,9 +609,8 @@ function buildMaterials(io, target, dir) {
     } catch {
       checks = "未取到：gh pr checks 没有可读的输出";
     }
-    const marker = tryGit(io, ["rev-parse", "--git-path", "cezar-ci-head"])?.trim();
-    const recorded = marker && existsSync(resolve(io.root, marker)) ? readFileSync(resolve(io.root, marker), "utf8").trim() : null;
-    if (recorded === target.headSha) checks += "\n\n`wait-checks.sh` 已在这个提交上核对 `verify`、`guard`、`e2e`、`Vercel`。";
+    if (ciHead(io) === target.headSha) checks += "\n\n`wait-checks.sh` 已在这个提交上核对 `verify`、`guard`、`e2e`、`Vercel`。";
+    else if (target.executor !== "cloud") checks += "\n\n检查可能还在跑（审查和端到端测试同时进行）：还没出结果的检查不算问题，不因此给 must；合并前脚本另外核对必过检查全部通过。";
   } else {
     const log = join(io.root, "local", "review", "stage-0", "verify.log");
     checks = target.executor === "cloud" ? "`verify` 节点已在这个工作树上通过。" : existsSync(log) ? "本地 `pnpm verify` 的输出在 local/review/stage-0/verify.log（末尾 40 行）：\n\n```\n" + readFileSync(log, "utf8").trimEnd().split("\n").slice(-40).join("\n") + "\n```" : "未取到：local/review/stage-0/verify.log 不存在";
@@ -484,21 +631,11 @@ function buildMaterials(io, target, dir) {
   // 第 5 节：e2e 报告
   let e2e = "未取到：不是 PR 审查，没有预览站的报告。清单第 9 条按“无法核对”处理，不因此给 must。";
   if (target.mode === "pr") {
-    const listed = io.gh(["run", "list", "--commit", target.headSha, "--workflow", "e2e.yml", "--event", "deployment_status", "--json", "databaseId,conclusion", "--limit", "5"]);
-    let first = null;
-    try {
-      first = JSON.parse(listed.stdout)[0] ?? null;
-    } catch {
-      first = null;
-    }
-    if (first) {
-      const target5 = join(dir, "e2e");
-      mkdirSync(target5, { recursive: true });
-      const got = io.gh(["run", "download", String(first.databaseId), "--name", "playwright-" + target.headSha, "--dir", target5]);
-      e2e = got.status === 0 ? `运行 ${first.databaseId}（结论 ${first.conclusion}）的报告已下载到 ${target5}` : `未取到：下载运行 ${first.databaseId} 的报告失败。清单第 9 条按“无法核对”处理，不因此给 must。`;
-    } else {
-      e2e = "未取到：这个提交没有 e2e 运行。清单第 9 条按“无法核对”处理，不因此给 must。";
-    }
+    const got = fetchE2e(io, target, dir);
+    writeJson(join(dir, "e2e.json"), { ok: got.ok });
+    e2e = !got.ok && screensMayCome(io, target)
+      ? "端到端测试的报告还没出（审查和端到端测试同时进行）。清单第 9 条这一轮不用看，也不因此给 must；报告出来以后单独核对界面。"
+      : got.text;
   }
   parts.push(section(5, "e2e 报告", e2e));
   // 第 6 节：附加（要运行脚本的一律用可信副本里的，不运行被审提交里的版本）
@@ -532,30 +669,40 @@ function buildMaterials(io, target, dir) {
 
 const PROMPT_BODY = Object.freeze({ module: "module-review.md", foundation: "foundation-review.md" });
 
-function buildPrompt(io, target, { dir, dismissedSection = "" }) {
+function buildPrompt(io, target, { dir, dismissedSection = "", chunkSection = "", followUp = "", round = null }) {
   const bodyName = PROMPT_BODY[target.kind] ?? "maintainer-review.md";
   const parts = [readPrompt(io, bodyName).trimEnd()];
   if (target.checklist === "strict") parts.push(readPrompt(io, "strict-review.md").trimEnd());
+  // 板块审查（标准清单）：项目的必修范围与同类收敛规则。地基、维护者审查各有自己的范围；更严清单（改测试、CI、迁移这类）的 S1～S8 照旧都能挡合并，不套范围。
+  if (target.kind === "module" && target.checklist !== "strict") {
+    const earlier = round === null ? { categories: [], swept: [] } : earlierRounds(io, target.task, round, target.headSha);
+    const converge = convergenceSection({ scope: readScope(io), ...earlier });
+    if (converge) parts.push(converge);
+  }
   const subject = target.mode === "pr" ? `PR #${target.pr}，目标 \`${target.baseRef}\`` : "地基的本地提交（分支 stage-0，目标 `main`）";
   parts.push([
     `只审这个提交号：\`${target.headSha}\`（${subject}），只看它相对 \`${target.diffBase}\` 的改动。`,
     "只审查，不改文件，不提交，不推送，不用 GitHub 写命令；不联网，需要的 GitHub 信息已放进材料。",
     `材料在 \`${join(dir, "materials.md")}\`；各检查在这个提交上的状态见材料第 2 节。`,
   ].join("\n"));
+  if (followUp) parts.push(followUp.trimEnd());
   if (dismissedSection) parts.push(dismissedSection.trimEnd());
+  if (chunkSection) parts.push(chunkSection.trimEnd());
   parts.push(readPrompt(io, "review-output.md").trimEnd());
   return parts.join("\n\n") + "\n";
 }
 
 // ───────── 选审查命令行并调用 ─────────
 
-// Windows 上 .cmd、.bat 要经 cmd.exe；返回 { command, args, windowsVerbatimArguments }。
-function buildCommand(io, cli, args) {
+// Windows 上 .cmd、.bat 要经 cmd.exe；返回 { command, args, windowsVerbatimArguments }。judge.mjs 也用它。
+export function buildCommand(io, cli, args) {
   if (io.platform !== "win32") return { command: cli, args, windowsVerbatimArguments: false };
   const found = io.spawn("where.exe", [cli], { timeoutMs: 20000 });
-  const first = String(found.stdout ?? "").split(/\r?\n/).map((line) => line.trim()).find(Boolean);
+  // where.exe 可能先列出 npm 装的无扩展名 sh 包装（例如 ...\npm\codex），它在 Windows 上起不来，所以只取能直接运行的 .exe、.cmd、.bat、.com。
+  const first = String(found.stdout ?? "").split(/\r?\n/).map((line) => line.trim()).find((line) => /\.(exe|cmd|bat|com)$/i.test(line));
   if (found.status !== 0 || !first) return { command: cli, args, windowsVerbatimArguments: false };
-  if (/\.(cmd|bat)$/i.test(first)) return { command: "cmd.exe", args: ["/d", "/s", "/c", `"${first}" ${args.map((arg) => `"${arg}"`).join(" ")}`], windowsVerbatimArguments: true };
+  // cmd.exe /s /c 会去掉整条命令最外面的一对引号，所以外面再包一层，里面的路径和参数引号才能保留。
+  if (/\.(cmd|bat)$/i.test(first)) return { command: "cmd.exe", args: ["/d", "/s", "/c", `""${first}" ${args.map((arg) => `"${arg}"`).join(" ")}"`], windowsVerbatimArguments: true };
   return { command: first, args, windowsVerbatimArguments: false };
 }
 
@@ -578,15 +725,27 @@ function chooseCandidates(io, target, authorFamily, forced, avoidFamily = null) 
 }
 const CLI_ORDER = Object.freeze({ openai: ["claude"], anthropic: ["codex"], google: ["claude", "codex"], other: ["claude", "codex"] });
 
-// 调一款命令行，格式不对或调用失败时同一款再调一次；返回 { cli, parsed, text } 或 { cli, failed: "cli-failed" | "format" }。
-function invokeReviewer(io, cli, prompt, cwd, resultPath, parser = parseReviewerOutput) {
+// 超长（too-long）时重问的提示：写明回执的上限，让审查者把意见写短，不用重新审一遍别的。
+export const TOO_LONG_HINT = `上一次的回复超出了回执的大小限制：意见至多 ${REVIEW_LIMITS.findings} 项；repro 至多 ${REVIEW_LIMITS.repro} 字，path、summary 各至多 ${REVIEW_LIMITS.text} 字；` +
+  "字符串里不能有换行和控制字符。把过长的意见写短（repro 优先用审查回执格式里列出的那几种写法），意见本身不变，按格式重新收尾。";
+
+// 分块审查的一块回复：结论和意见对不上（approve 却有 must、changes 却没有 must、must 没写 repro）时重问的提示。
+const VERDICT_HINT = "结论要和意见对得上：VERDICT: approve 时 findings 里不能有 must；VERDICT: changes 时至少一条 must；每条 must 都要写 repro。意见本身不变，按格式重新收尾。";
+
+// 真实环境用 io.spawnAsync（几块审查可以同时跑）；测试注入的 io 没有它时退回同步的 io.spawn。
+const spawnReviewer = (io, command, args, options) => (io.spawnAsync ? io.spawnAsync(command, args, options) : Promise.resolve(io.spawn(command, args, options)));
+
+// 调一款命令行，格式不对或调用失败时同一款再调一次；返回 { cli, parsed, text } 或 { cli, failed: "cli-failed" | "format", errors }。
+// 格式不对里含超长（too-long）：重问时附上上限。
+async function invokeReviewer(io, cli, prompt, cwd, resultPath, parser = parseReviewerOutput) {
   const timeoutMs = Math.max(1, Number(io.env.REVIEW_TIMEOUT_MINUTES ?? 30) || 30) * 60000;
   const call = buildCommand(io, cli, [...CLI_ARGS[cli]]);
   let failed = "cli-failed";
+  let errors = [];
   let hint = "";
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const text = hint ? prompt + "\n" + hint + "\n" : prompt;
-    const result = io.spawn(call.command, call.args, { cwd, input: text, timeoutMs, windowsVerbatimArguments: call.windowsVerbatimArguments });
+    const result = await spawnReviewer(io, call.command, call.args, { cwd, input: text, timeoutMs, windowsVerbatimArguments: call.windowsVerbatimArguments });
     if (result.status !== 0 || result.signal || result.error) {
       failed = "cli-failed";
       hint = "";
@@ -596,9 +755,12 @@ function invokeReviewer(io, cli, prompt, cwd, resultPath, parser = parseReviewer
     const parsed = parser(result.stdout);
     if (parsed.errors.length === 0) return { cli, parsed, text: result.stdout };
     failed = "format";
-    hint = `上一次的回复没有按格式收尾（${parsed.errors.join("、")}），只按最后的格式收尾。`;
+    errors = parsed.errors;
+    hint = parsed.errors.includes("too-long") ? TOO_LONG_HINT
+      : parsed.errors.some((code) => code === "verdict-findings" || code === "missing-repro") ? VERDICT_HINT
+        : `上一次的回复没有按格式收尾（${parsed.errors.join("、")}），只按最后的格式收尾。`;
   }
-  return { cli, failed };
+  return { cli, failed, errors };
 }
 
 // ───────── 回执 ─────────
@@ -632,11 +794,19 @@ export function carriedSuggestions(prior, fresh) {
   return out;
 }
 
+const receiptChars = (receipt) => Buffer.from(JSON.stringify(receipt), "utf8").toString("base64url").length;
 const payloadSize = (receipt, pr) => JSON.stringify({ pr: String(pr ?? 0), nonce: "0".repeat(16), receipt: Buffer.from(JSON.stringify(receipt), "utf8").toString("base64url") }).length;
 
 // 超长时先丢带入的建议项（最旧的先丢），再丢本轮的建议项（P3 先丢），每丢一项 truncated 加一；must 一项不丢。仍超长返回 null。
-export function fitReceipt(receipt, pr) {
+// 两道上限都要过：整个触发载荷不超过 MAX_PAYLOAD；编码后的回执不超过签发侧的 MAX_RECEIPT_CHARS（review-record.mjs，签发时按它拒收）。
+// dropMusts（分块审查合成的回执）：建议项丢完仍超长、结论又不是 approve 时，再从最后往前丢必修项（P3 先丢），changes 至少留一条。
+// 丢掉的必修项不进签发记录，但全部写在 latest.md 和 chunks.json 里，照样要修；结论不受影响（changes 仍是 changes）。
+export function fitReceipt(receipt, pr, { dropMusts = false } = {}) {
   const next = { ...receipt, findings: [...receipt.findings] };
+  const lastIndex = (test) => {
+    for (let i = next.findings.length - 1; i >= 0; i -= 1) if (test(next.findings[i])) return i;
+    return -1;
+  };
   const droppable = () => {
     const carried = next.findings.findIndex((item) => item?.kind === "suggest" && /^R[1-9][0-9]*-/.test(String(item.id)));
     if (carried >= 0) return carried;
@@ -644,9 +814,16 @@ export function fitReceipt(receipt, pr) {
       const at = next.findings.findIndex((item) => item?.kind === "suggest" && item.severity === severity);
       if (at >= 0) return at;
     }
+    if (!dropMusts || next.verdict === "approve") return -1;
+    const open = next.findings.filter((item) => item?.kind === "must" && item.disposition === "open").length;
+    if (next.verdict === "changes" && open <= 1) return -1;
+    for (const severity of ["P3", "P2", "P1"]) {
+      const at = lastIndex((item) => item?.kind === "must" && item.disposition === "open" && item.severity === severity);
+      if (at >= 0) return at;
+    }
     return -1;
   };
-  while (next.findings.length > MAX_FINDINGS || payloadSize(next, pr) > MAX_PAYLOAD) {
+  while (next.findings.length > MAX_FINDINGS || payloadSize(next, pr) > MAX_PAYLOAD || receiptChars(next) > MAX_RECEIPT_CHARS) {
     const at = droppable();
     if (at < 0) return null;
     next.findings.splice(at, 1);
@@ -673,6 +850,32 @@ function sessionOf(io, flags, task) {
 
 // ───────── 提交给签发工作流并核对 ─────────
 
+// 触发签发工作流。签发只认维护者或机器账号触发（review-record.mjs V4）：云端服务器上 agent 自己的登录是开发令牌，所以装了可信入口
+// （/usr/local/bin/cezar-trust，手册 D3 第 1 步）、而且入口给这个仓库存了机器账号令牌时，经 sudo 交给入口触发；没装（本地版、还没配的项目）就照旧用自己的登录。
+// 入口和它的系统用户可以用 CEZAR_TRUST_ENTRY、CEZAR_TRUST_USER 换位置和名字。返回形状同 io.gh。
+export function dispatchReceipt(io, payload, { manual = false } = {}) {
+  const input = JSON.stringify(payload);
+  // 手动回执只认维护者本人触发（review-record.mjs 的 manual-actor）：不经入口
+  if (manual) return io.gh(["workflow", "run", "independent-review.yml", "--ref", "main", "--json"], { input });
+  const entry = io.env.CEZAR_TRUST_ENTRY || "/usr/local/bin/cezar-trust";
+  const user = io.env.CEZAR_TRUST_USER || "cezar-trust";
+  if (io.platform !== "win32" && existsSync(entry)) {
+    const named = io.env.GITHUB_REPOSITORY;
+    const viewed = typeof named === "string" && /^[\w.-]+\/[\w.-]+$/.test(named) ? null : io.gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]);
+    const repo = viewed === null ? named : viewed.status === 0 && /^[\w.-]+\/[\w.-]+$/.test(String(viewed.stdout).trim()) ? String(viewed.stdout).trim() : null;
+    // 入口回答"这个仓库没存令牌"（退出 3）才用自己的登录；sudo 要密码、入口坏了这类别的错直接停下说清楚，不悄悄换成会被签发拒收的开发令牌。
+    if (repo) {
+      const has = io.spawn("sudo", ["-n", "-u", user, entry, "has", repo], { timeoutMs: 30000 });
+      if (has.status === 0) return io.spawn("sudo", ["-n", "-u", user, entry, "dispatch-review", repo], { input, timeoutMs: 120000 });
+      if (has.status !== 3) {
+        throw new Stop(21, "trust-entry", "可信入口 " + entry + " 用不了（" + (String(has.stderr || has.error || "退出 " + has.status).trim().slice(0, 160)) +
+          "）：按手册 D3 第 1 步\"可信入口怎么装\"核对 sudo 规则，或者运行 sudo -n -u " + user + " " + entry + " check " + repo);
+      }
+    }
+  }
+  return io.gh(["workflow", "run", "independent-review.yml", "--ref", "main", "--json"], { input });
+}
+
 // arbitration 为真时提交的是仲裁记录：运行结论应是 success；它不写 independent-review 状态，所以不核对头提交上的最新状态（逐条裁决的状态由调用方核对）。
 async function dispatchAndVerify(io, { receipt, pr, dir, tag = "", exempt = false, arbitration = false }) {
   const file = join(dir, `dispatch${tag}.json`);
@@ -681,7 +884,7 @@ async function dispatchAndVerify(io, { receipt, pr, dir, tag = "", exempt = fals
   if (!fresh) {
     const nonce = io.randomHex(16);
     const payload = { pr: String(pr), nonce, receipt: Buffer.from(JSON.stringify(receipt), "utf8").toString("base64url") };
-    const result = io.gh(["workflow", "run", "independent-review.yml", "--ref", "main", "--json"], { input: JSON.stringify(payload) });
+    const result = dispatchReceipt(io, payload, { manual: receipt?.reviewerTool === "manual" });
     if (result.status !== 0) throw new Stop(21, "dispatch-failed", "触发 independent-review 失败：" + String(result.stderr).trim().slice(0, 200));
     record = { nonce, dispatchedAt: nowIso(io) };
     writeJson(file, record);
@@ -752,7 +955,7 @@ function alreadySigned(io, target) {
 function prepareRound(io, target, author, extra = {}) {
   const { round, dir } = newRound(io, target.task);
   writeFileSync(join(dir, "materials.md"), buildMaterials(io, target, dir));
-  const prompt = buildPrompt(io, target, { dir, dismissedSection: extra.dismissedSection ?? "" });
+  const prompt = buildPrompt(io, target, { dir, dismissedSection: extra.dismissedSection ?? "", followUp: extra.followUp ?? "", round });
   writeFileSync(join(dir, "prompt.md"), prompt);
   writeJson(join(dir, "manifest.json"), {
     repo: io.env.GITHUB_REPOSITORY ?? null, pr: target.pr, headSha: target.headSha, baseRef: target.baseRef, baseSha: target.baseSha, diffBase: target.diffBase, kind: target.kind,
@@ -773,8 +976,10 @@ function buildReceipt(io, target, { round, author, reviewer, parsed, prior, flag
   return receipt;
 }
 
+// 不分块时：更严清单或地基，之前在两个不同的被审提交上都给过 changes，这一轮仍是 changes → 升级（退出 12）。
+// 地基不论清单轻重都这样算：地基的审查修复不占失败次数（foundation.md 第 6 步），审查这一侧的上限就是这一条。
 function escalates(prior, receipt) {
-  if (receipt.verdict !== "changes" || receipt.checklist !== "strict") return false;
+  if (receipt.verdict !== "changes" || (receipt.checklist !== "strict" && receipt.kind !== "foundation")) return false;
   const heads = new Set(prior.filter(({ receipt: item }) => item.verdict === "changes").map(({ receipt: item }) => item.headSha));
   return heads.size >= 2;
 }
@@ -788,23 +993,150 @@ function summaryLines(receipt, extra = []) {
   ];
 }
 
-// 升级判定、提交与核对、写 latest.md、按结论退出（review 与续跑共用）。
-async function finishReview(io, target, { receipt, dir, prior }) {
-  const escalate = escalates(prior, receipt);
+// ───────── 复审只看增量（不分块时） ─────────
+// 板块和地基的第二轮起：只核对上一次的必修项修好没有、这之后的改动有没有带来新问题。返修改得很大时（超过 FULL_AGAIN_FILES 个文件又超过一半）整个重审；更严清单照旧整个审。
+export const FULL_AGAIN_FILES = 15;
+
+function followUpPlan(io, target, prior, dismissed) {
+  if (target.checklist === "strict" || (target.kind !== "module" && target.kind !== "foundation") || target.changes === null) return null;
+  const last = [...prior].reverse().find((item) => item.receipt.verdict === "changes" || item.receipt.verdict === "approve");
+  if (!last) return null;
+  const since = last.receipt.headSha;
+  const moved = tryGit(io, ["diff", "--no-renames", "--name-only", "-z", since, target.headSha]);
+  if (moved === null) return null;
+  const mine = new Set(target.changes.map((change) => change.path));
+  const changed = moved.split("\0").filter((path) => path && mine.has(path));
+  if (changed.length > FULL_AGAIN_FILES && changed.length * 2 > mine.size) return null;
+  const dropped = new Set(dismissed.map((entry) => entry.key));
+  return { since, round: last.round, changed, musts: roundMusts(last.dir, last.receipt).filter((item) => !dropped.has(findingKey(item))) };
+}
+
+function followUpText(target, plan) {
+  const files = plan.changed.length > 30 ? "" : " -- " + plan.changed.map((path) => (/[\s"'`]/.test(path) ? JSON.stringify(path) : path)).join(" ");
+  return [
+    "## 这是复审：只看修好没有和新的改动", "",
+    `上一次审的是提交 \`${plan.since}\`（第 ${plan.round} 轮）。这次只做下面几件事：`,
+    "1. 上一次的必修项（下面列出）逐条核对修好没有；没修好的照原样再报，path 和 summary 一字不改。",
+    plan.changed.length === 0 ? "2. 这之后本次改动里的文件没有变化，没有新改动要看。" : `2. 看这之后的改动有没有带来新问题：\`git diff ${plan.since} ${target.headSha}${files}\`。`,
+    "3. 材料第 5 节有 e2e 报告的：清单第 9 条（截图和无障碍结果）照常整个看，不受下面这条限制。",
+    "没改过的部分上一次已经审过，那里的问题只写成建议（suggest）；只有 P1，或涉及钱、权限、密钥、数据的，并且给得出在被审提交上会失败的 repro，才写 must。", "",
+    "上一次的必修项：",
+    ...(plan.musts.length > 0 ? plan.musts.map((item) => `- ${item.id} ${item.severity} \`${item.path}\`：${item.summary}（repro：${item.repro}）`) : ["（没有要核对的）"]),
+  ].join("\n") + "\n";
+}
+
+// 升级判定、提交与核对、写 latest.md、按结论退出（review 与续跑共用）。这一轮是分块审查时（dir 里有 chunks.json），升级按块算，latest.md 写每块一行和全部必修项。
+// 同一类问题第二次出现（本轮的必修类别在前几轮也有）：修之前先按类别把整个板块扫一遍，而不是只改这几处。
+export function sweepLines(categories) {
+  if (!categories?.length) return [];
+  return ["", "## 同类问题第二次出现：先按类别把整个板块扫一遍（" + categories.join("、") + "）",
+    "不要只改上面这几处：按这些类别把本板块可写路径里的每个入口都查一遍（列出检查过的文件和函数，写进决策文件的\"同类扫查\"一节），一次修完。之后的审查只收新出现的 P1。"];
+}
+
+const isVisual = (item) => /^V[0-9]+$/.test(String(item.id));
+
+// 一轮里还没关的必修项（仲裁驳回的不算）；分块审查时回执放不下的在 chunks.json 里，沿用的块不算这一轮的。界面核对（V 开头）不属于哪一块，从回执里取。
+function roundMusts(dir, receipt) {
+  const chunks = readJson(join(dir, "chunks.json"));
+  const dismissed = new Set((readJson(join(dir, "arbitration.json"))?.rulings ?? []).filter((entry) => entry?.ruling === "dismiss").map((entry) => entry.id));
+  const open = (item) => isOpenMust(item) && !dismissed.has(item.id);
+  const inReceipt = (receipt.findings ?? []).filter(open);
+  if (chunks) return [...chunks.chunks.flatMap((record) => (record.mode === "carried" ? [] : record.findings.filter(open))), ...inReceipt.filter(isVisual)];
+  return inReceipt;
+}
+
+// 必修项的变化：和上一次要求修改的那一轮比（同一处同一句话算"那时就有"）。
+export function trendLine(current, previous) {
+  if (!previous) return null;
+  const old = new Set(previous.map(findingKey));
+  const carried = current.filter((item) => old.has(findingKey(item))).length;
+  return `必修 ${current.length} 条（上一次要求修改时 ${previous.length} 条${carried > 0 ? `，其中 ${carried} 条那时就有、没修好` : ""}）。`;
+}
+
+// ───────── 界面核对（代码审过了、端到端测试报告后到） ─────────
+// 通过的结论、材料里当时没有报告：报告到了就另起一次只看截图的核对，并进同一份回执；还没到、必过检查也没过完就先不签发（退出 3）。
+const waitingForScreens = (target, receipt, dir) => target.mode === "pr" && target.executor !== "cloud" && target.kind === "module" && receipt.verdict === "approve" &&
+  String(receipt.reviewerTool).endsWith("-cli") && readJson(join(dir, "e2e.json"))?.ok === false && !existsSync(join(dir, "visual.json"));
+
+async function visualCheck(io, target, { receipt, dir }) {
+  const cli = receipt.reviewerTool.replace(/-cli$/, "");
+  const prompt = [
+    readPrompt(io, "visual-review.md").trimEnd(),
+    `只审这个提交号：\`${target.headSha}\`（PR #${target.pr}，目标 \`${target.baseRef}\`）。\ne2e 报告在 \`${join(dir, "e2e")}\`。`,
+    readPrompt(io, "review-output.md").trimEnd(),
+  ].join("\n\n") + "\n";
+  writeFileSync(join(dir, "visual-prompt.md"), prompt);
+  const attempt = await invokeReviewer(io, cli, prompt, target.cwd, join(dir, "visual-result.md"));
+  if (attempt.failed) {
+    say(io, "review: 界面核对没做成（" + attempt.failed + "）");
+    return null;
+  }
+  const extra = normalizeFindings(attempt.parsed.findings).map((item, index) => ({ ...item, id: "V" + (index + 1) }));
+  const musts = extra.filter((item) => item.kind === "must");
+  const verdict = attempt.parsed.verdict === "human" ? "human" : musts.length > 0 ? "changes" : "approve";
+  const fitted = fitReceipt({ ...receipt, verdict, findings: [...receipt.findings, ...extra] }, target.pr, { dropMusts: true });
+  const checked = fitted ? validateReceipt(fitted, validationContext(target)) : { ok: false, errors: ["too-large"] };
+  if (!checked.ok) throw new Stop(20, "invalid", checked.errors.join("、") + "（界面核对的回复原文在 " + join(dir, "visual-result.md") + "）");
+  say(io, `review: 界面核对完成（必修 ${musts.length} 条）`);
+  return fitted;
+}
+
+// 审过了但还不能签发（退出 3）：在等报告，或界面核对这次没做成（连着 VISUAL_TRIES 次没做成就按审查做不了停下）。
+const VISUAL_TRIES = 3;
+function holdRound(io, target, { receipt, dir, failed = false }) {
+  const file = join(dir, "held.json");
+  const failures = (readJson(file)?.failures ?? 0) + (failed ? 1 : 0);
+  writeJson(file, { headSha: target.headSha, round: receipt.round, at: nowIso(io), failures });
+  if (failed && failures >= VISUAL_TRIES) throw new Stop(20, "visual-check-failed", `界面核对连续 ${failures} 次没做成（有回复的话在 ${join(dir, "visual-result.md")}）`);
+  const why = failed ? "界面核对这次没做成，过几分钟原样再运行 review 命令。"
+    : "端到端测试还没通过、或报告还没出，界面要等它出来再看一眼。必过检查全部通过之后（wait-checks.sh 退出 0），原样再运行 review 命令。";
+  writeLatest(io, target.task, summaryLines(receipt, ["", "代码审查通过，还没签发：" + why]));
+  say(io, failed ? "review held: 界面核对没做成，稍后再试（退出 3）" : "review held: 代码审查通过，等端到端测试通过和报告（退出 3）");
+  return 3;
+}
+
+async function finishReview(io, target, { receipt: reviewed, dir, prior }) {
+  let receipt = reviewed;
+  const pending = waitingForScreens(target, receipt, dir);
+  let screens = "";
+  if (pending) {
+    // e2e 还没通过（失败的会重跑）就接着等，不拿这次的产物核对。
+    if (screensMayCome(io, target)) return holdRound(io, target, { receipt, dir });
+    if (fetchE2e(io, target, dir).ok) {
+      const checked = await visualCheck(io, target, { receipt, dir });
+      if (checked === null) return holdRound(io, target, { receipt, dir, failed: true });
+      receipt = checked;
+      writeJson(join(dir, "receipt.json"), receipt);
+      writeJson(join(dir, "visual.json"), { headSha: target.headSha, at: nowIso(io) });
+    } else screens = "界面没有核对：e2e 报告取不到。";
+  }
+  const chunks = readJson(join(dir, "chunks.json"));
+  const outcome = chunks ? chunkOutcome(prior, chunks.chunks, receipt) : null;
+  const escalate = outcome ? outcome.escalate : escalates(prior, receipt);
+  const sweep = !chunks && receipt.verdict === "changes" ? readJson(join(dir, "sweep.json"))?.categories ?? [] : [];
   if (target.mode === "pr") {
     const runId = await dispatchAndVerify(io, { receipt, pr: target.pr, dir });
     writeJson(join(dir, "signed.json"), { runId, at: nowIso(io) });
   }
-  writeLatest(io, target.task, summaryLines(receipt, escalate ? ["更严清单在两个不同的被审提交上都给过 changes：升级（退出 12）。"] : []));
+  const last = [...prior].reverse().find((item) => item.receipt.verdict === "changes" && roundMusts(item.dir, item.receipt).length > 0);
+  const trend = trendLine(roundMusts(dir, receipt), last ? roundMusts(last.dir, last.receipt) : null);
+  const rebut = receipt.verdict !== "changes" ? [] : ["", `不同意哪条（说错了事实、超出本板块范围、和验收标准冲突）：先把理由写进 ${relative(io.root, dir).replaceAll("\\", "/")}/rebuttal.json（[{"id":"F1","reason":"一句话"}]）再跑 repro；拿不准就照改。`];
+  const visual = chunks ? receipt.findings.filter((item) => item.kind === "must" && isVisual(item)) : [];
+  const tail = [
+    ...visual.map((item) => `- [open] ${item.id} ${item.severity} ${item.path}：${item.summary}（repro：${item.repro}）`),
+    ...(screens ? ["", screens] : []), ...(trend ? ["", trend] : []), ...rebut,
+  ];
+  writeLatest(io, target.task, outcome ? chunkSummaryLines(receipt, chunks, [...outcome.notes, ...tail])
+    : summaryLines(receipt, [...sweepLines(sweep), ...(escalate ? ["之前在两个不同的被审提交上都给过 changes，这一轮仍是 changes：修了两轮还没过，升级（退出 12）。"] : []), ...tail]));
   say(io, "VERDICT: " + receipt.verdict);
   return exitCodeOf(receipt.verdict, escalate);
 }
 
-// 上一次在提交或等签发的途中中断（有这个提交的回执和 dispatch.json、没有 signed.json）：接着提交与核对，不重新审查。
+// 上一次在提交或等签发的途中中断（有这个提交的回执和 dispatch.json、没有 signed.json），或审过了在等 e2e 报告（held.json）：接着做，不重新审查。
 function resumableRound(io, target, prior) {
   const last = prior.at(-1);
   if (!last || last.receipt.headSha !== target.headSha || last.receipt.pr !== target.pr) return null;
-  if (!existsSync(join(last.dir, "dispatch.json")) || existsSync(join(last.dir, "signed.json"))) return null;
+  if (existsSync(join(last.dir, "signed.json")) || !(existsSync(join(last.dir, "dispatch.json")) || existsSync(join(last.dir, "held.json")))) return null;
   return last;
 }
 
@@ -826,25 +1158,44 @@ async function reviewCommand(io, parsed) {
     if (again) return await finishReview(io, target, { receipt: again.receipt, dir: again.dir, prior: prior.filter((item) => item.round !== again.round) });
     const author = resolveAuthor(io, { flagAuthor: flags.author, body: target.body, local: target.mode === "local", detached: flags.detached });
     const dismissed = dismissedEntries(io, target.task, target.headSha, { pr: target.mode === "pr" ? target.pr : null });
-    const prepared = prepareRound(io, target, author, { dismissedSection: dismissedSection(dismissed) });
+    const previous = lastChunkRecord(prior);
+    const plan = planChunks({ changes: target.changes, isGenerated: generatedMatcher(tryGit(io, ["show", target.headSha + ":.gitattributes"])), previous });
+    if (plan) return await chunkedReview(io, target, { plan, previous, prior, author, dismissed, flags });
+    const followUp = followUpPlan(io, target, prior, dismissed);
+    const prepared = prepareRound(io, target, author, { dismissedSection: dismissedSection(dismissed), followUp: followUp ? followUpText(target, followUp) : "" });
+    if (followUp) {
+      writeJson(join(prepared.dir, "follow-up.json"), { since: followUp.since, round: followUp.round, changed: followUp.changed, musts: followUp.musts.map((item) => item.id) });
+      say(io, `复审：只看第 ${followUp.round} 轮的必修项和这之后改过的 ${followUp.changed.length} 个文件`);
+    }
     const candidates = chooseCandidates(io, target, author.family, flags.cli ?? "auto");
     let receipt = null;
     let failure = "cli-failed";
+    let failureErrors = [];
     for (const cli of candidates) {
-      const attempt = invokeReviewer(io, cli, prepared.prompt, target.cwd, join(prepared.dir, "result.md"));
+      const attempt = await invokeReviewer(io, cli, prepared.prompt, target.cwd, join(prepared.dir, "result.md"));
       if (attempt.failed) {
         failure = attempt.failed;
+        failureErrors = attempt.errors ?? [];
         continue;
       }
       const reviewer = { family: CLI_FAMILY[cli], tool: cli + "-cli", session: `${cli}-${io.randomHex(12)}` };
       const fitted = fitReceipt(buildReceipt(io, target, { round: prepared.round, author, reviewer, parsed: attempt.parsed, prior, flags, dismissed }), target.pr);
-      if (!fitted) throw new Stop(20, "too-large", "回执超过 64000 字，丢掉所有建议项后仍然放不下");
+      if (!fitted) throw new Stop(20, "too-large", `回执超过签发上限（编码后 ${MAX_RECEIPT_CHARS} 字），丢掉所有建议项后仍然放不下`);
       const verdict = validateReceipt(fitted, validationContext(target));
-      if (!verdict.ok) throw new Stop(20, "invalid", verdict.errors.join("、"));
+      if (!verdict.ok) throw new Stop(20, "invalid", verdict.errors.join("、") + "（审查者的回复原文在 " + join(prepared.dir, "result.md") + "）");
       receipt = fitted;
+      if (target.kind === "module" && target.checklist !== "strict") {
+        const current = mustCategories(attempt.parsed.findings);
+        writeJson(join(prepared.dir, "categories.json"), { musts: current });
+        const repeated = repeatedCategories(current, earlierRounds(io, target.task, prepared.round, target.headSha).categories);
+        if (repeated.length && fitted.verdict === "changes") writeJson(join(prepared.dir, "sweep.json"), { round: prepared.round, categories: repeated });
+      }
       break;
     }
-    if (!receipt) throw new Stop(20, failure, failure === "format" ? "审查者两次都没有按格式收尾" : "审查命令行调用失败");
+    if (!receipt) {
+      const why = failureErrors.length ? "（" + failureErrors.join("、") + "；回复原文在 " + join(prepared.dir, "result.md") + "）" : "";
+      throw new Stop(20, failure, (failure === "format" ? "审查者两次都没有按格式收尾" : "审查命令行调用失败") + why);
+    }
     writeJson(join(prepared.dir, "receipt.json"), receipt);
     return await finishReview(io, target, { receipt, dir: prepared.dir, prior });
   } finally {
@@ -952,7 +1303,35 @@ async function exemptCommand(io, parsed) {
 // ───────── 复现与仲裁（M6B 2.20） ─────────
 
 const REPRO_LIMIT = 5;
+// 每个任务最多仲裁几次：返修轮数本身有上限（失败熔断加两次判断），这个数只是兜底。
+export const ARBITRATION_LIMIT = 6;
+
+// 负责开发的 AI 的异议：最新一轮目录里的 rebuttal.json，[{ "id": "F1", "reason": "一句话" }]。有异议的必修项照样交仲裁，复现成功的也算。
+// 写错的条目（不是数组、编号不是这一轮的必修项、没写理由）不拦流程：忽略、记进 latest.md，那些意见照改。
+export function readRebuttals(dir, ids) {
+  const file = join(dir, "rebuttal.json");
+  const rebuttals = new Map();
+  const ignored = [];
+  if (!existsSync(file)) return { rebuttals, ignored };
+  const list = readJson(file);
+  if (!Array.isArray(list)) return { rebuttals, ignored: ["整个文件不是 JSON 数组"] };
+  for (const item of list) {
+    const id = item?.id;
+    const reason = typeof item?.reason === "string" ? item.reason.replace(/[\u0000-\u001f\u007f-\u009f\s]+/g, " ").trim() : "";
+    if (typeof id !== "string" || !ids.includes(id)) ignored.push(String(id).slice(0, 40) + "（不是这一轮回执里的必修项编号）");
+    else if (reason === "") ignored.push(id + "（没写理由）");
+    else rebuttals.set(id, reason.slice(0, 300));
+  }
+  return { rebuttals, ignored };
+}
+
+const openMustIds = (receipt) => (receipt.findings ?? []).filter((item) => item?.kind === "must" && item.disposition === "open").map((item) => item.id);
+// 要交仲裁的：没确认复现的，加上负责开发的 AI 有异议的。
+const disputedOf = (results, rebuttals) => results.filter((item) => item.result !== "reproduced" || rebuttals.has(item.id));
+
+// 单条复现命令的时限（常常就是跑一个测试文件）。Windows 上起子进程慢，单个测试文件可能超过 10 分钟，所以放宽。
 const REPRO_TIMEOUT_MS = 10 * 60 * 1000;
+const REPRO_TIMEOUT_WIN32_MS = 30 * 60 * 1000;
 // 含这些字符的 repro 一律不运行：shell 元字符、反斜线、换行；% 与 ^ 在 Windows 的 cmd.exe 里也会被展开，一并拒绝。
 const SHELL_CHARS = /[;|&$`<>(){}\\%^\r\n]/;
 const REPRO_ENV_KEEP = Object.freeze(["PATH", "HOME", "USERPROFILE", "SystemRoot", "COREPACK_HOME", "PNPM_HOME"]);
@@ -1049,7 +1428,8 @@ function appendLatest(io, task, lines) {
   writeFileSync(file, existing + lines.join("\n") + "\n");
 }
 
-// repro：在被审提交的独立工作树里逐条运行必修项的 repro。退出码 0 = 至少一条复现了（进修复、计失败次数）；10 = 没有一条复现（交仲裁、不计次数）；2 = 没有可用的回执或提交已变；20 = 建不出工作树。
+// repro：在被审提交的独立工作树里逐条运行必修项的 repro。退出码 0 = 每一条都复现了、也没有异议（进修复、计失败次数）；10 = 有没确认复现的或有异议的（交仲裁，按仲裁结果再修）；
+// 2 = 没有可用的回执或提交已变；20 = 建不出工作树。
 async function reproCommand(io, parsed) {
   const { task, head } = reproTarget(io, parsed);
   const latest = latestRound(io, task);
@@ -1057,6 +1437,7 @@ async function reproCommand(io, parsed) {
   if (latest.receipt.headSha !== head) throw new Stop(2, "usage", "被审提交已经变了，先重新审查");
   if (latest.receipt.verdict !== "changes") throw new Stop(2, "usage", "最新一轮的结论不是 changes，没有可复现的必修项");
   const musts = (latest.receipt.findings ?? []).filter((item) => item?.kind === "must" && item.disposition === "open");
+  const { rebuttals, ignored } = readRebuttals(latest.dir, openMustIds(latest.receipt));
   const tracked = new Set(io.git(["ls-tree", "-r", "--name-only", "-z", head]).split("\0").filter(Boolean));
   const results = musts.map((item, index) => {
     const base = { id: item.id, key: findingKey(item), repro: item.repro, result: "unverified", reason: "", exitCode: null, tail: "" };
@@ -1084,7 +1465,7 @@ async function reproCommand(io, parsed) {
       Object.assign(env, { CI: "1", TMPDIR: temp, TEMP: temp, TMP: temp });
       const run = (command, args) => {
         const call = buildCommand(io, command, args);
-        const done = io.spawn(call.command, call.args, { cwd: directory, env, timeoutMs: REPRO_TIMEOUT_MS, windowsVerbatimArguments: call.windowsVerbatimArguments });
+        const done = io.spawn(call.command, call.args, { cwd: directory, env, timeoutMs: io.platform === "win32" ? REPRO_TIMEOUT_WIN32_MS : REPRO_TIMEOUT_MS, windowsVerbatimArguments: call.windowsVerbatimArguments });
         return { status: done.status, signal: done.signal, error: done.error, output: String(done.stdout ?? "") + String(done.stderr ?? "") };
       };
       const install = run("corepack", ["pnpm", "install", "--frozen-lockfile", "--offline"]);
@@ -1103,16 +1484,19 @@ async function reproCommand(io, parsed) {
   }
   const final = results.map(({ shape, ...rest }) => {
     void shape;
-    return rest;
+    return rebuttals.has(rest.id) ? { ...rest, rebuttal: rebuttals.get(rest.id) } : rest;
   });
   writeJson(join(latest.dir, "repro.json"), { headSha: head, round: latest.round, results: final });
   const reproduced = final.filter((item) => item.result === "reproduced").length;
+  const disputed = disputedOf(final, rebuttals);
   appendLatest(io, task, [
-    `## 复现核对（第 ${latest.round} 轮）`, ...final.map((item) => `- ${item.id}：${item.result}${item.reason ? "（" + item.reason + "）" : ""}`),
-    reproduced > 0 ? "至少一条复现了：进入修复，计一次失败。" : "没有一条复现：交 arbitrate 仲裁，不计失败次数。",
+    `## 复现核对（第 ${latest.round} 轮）`, ...final.map((item) => `- ${item.id}：${item.result}${item.reason ? "（" + item.reason + "）" : ""}${item.rebuttal ? "；负责开发的 AI 有异议" : ""}`),
+    ...(ignored.length === 0 ? [] : ["rebuttal.json 里这些没认，对应意见照改：" + ignored.join("、")]),
+    disputed.length === 0 ? "每一条都复现了：进入修复，计一次失败。" : `${disputed.length} 条交仲裁（没确认复现的，或有异议的）：运行 arbitrate，按它的结果再修。`,
   ]);
   say(io, `repro: ${reproduced} reproduced, ${final.length - reproduced} not`);
-  return reproduced > 0 ? 0 : 10;
+  if (rebuttals.size > 0) say(io, `repro: ${rebuttals.size} disputed by the author`);
+  return disputed.length === 0 ? 0 : 10;
 }
 
 // 仲裁者的回复：最后一个独占一行的 ARBITRATION 与其后第一个 END-ARBITRATION 之间是 JSON 数组，之后只允许一行 RULING: done；每条意见恰有一项。
@@ -1144,7 +1528,8 @@ export function parseArbitration(text, ids) {
   return { rulings: list.map((item) => ({ id: item.id, ruling: item.ruling, reason: item.reason.slice(0, 300) })), errors: [] };
 }
 
-// arbitrate：对没有复现的意见另起一次独立只读调用仲裁。退出码 0 = 至少一条维持（进修复、不计失败次数）；10 = 全部驳回（同一提交重审）；11 = 这个任务已仲裁过两次；
+// arbitrate：对没确认复现的、以及负责开发的 AI 有异议的意见，另起一次独立只读调用仲裁。退出码 0 = 有要修的，全是仲裁维持的（进修复、不计失败次数）；
+// 4 = 有要修的，里面有复现了的（进修复、计一次失败）；10 = 一条要修的都没有（同一提交重审）；11 = 这个任务仲裁次数用完了（ARBITRATION_LIMIT）；
 // 20 = 调不通或格式不对；21 = 驳回要提交给签发工作流留证据（PR 模式），提交或核对失败。
 // 选人：另一次新开的只读调用（会话号全新，不会是作者的会话，也不会是原审查者的会话）；家族上排除作者（V8 允许同家族的情形除外），原审查者的家族排在最后（只有它可用时才用，会话仍是新的）。
 // 驳回（dismiss）在 PR 模式里不是写一份本地文件就算数：执行器把裁决组成仲裁记录（绑定仓库、PR、头提交、原回执摘要、意见键、仲裁者家族与会话）交给
@@ -1156,11 +1541,12 @@ async function arbitrateCommand(io, parsed) {
   const repro = latest ? readJson(join(latest.dir, "repro.json")) : null;
   if (!latest || !repro) throw new Stop(2, "usage", "没有这一轮的 repro.json，先运行 repro");
   if (repro.headSha !== head || latest.receipt.headSha !== head) throw new Stop(2, "usage", "被审提交已经变了，先重新审查");
-  const disputed = repro.results.filter((item) => item.result !== "reproduced");
-  if (disputed.length === 0) throw new Stop(2, "usage", "每一条都复现了，不需要仲裁");
+  const { rebuttals } = readRebuttals(latest.dir, openMustIds(latest.receipt));
+  const disputed = disputedOf(repro.results, rebuttals);
+  if (disputed.length === 0) throw new Stop(2, "usage", "每一条都复现了、也没有异议，不需要仲裁");
   const prior = priorRounds(io, task, head);
-  if (prior.filter((item) => existsSync(join(item.dir, "arbitration.json"))).length >= 2) {
-    say(io, "arbitrate: 这个任务已经仲裁过两次");
+  if (prior.filter((item) => existsSync(join(item.dir, "arbitration.json"))).length >= ARBITRATION_LIMIT) {
+    say(io, `arbitrate: 这个任务已经仲裁过 ${ARBITRATION_LIMIT} 次`);
     return 11;
   }
   const target = gatherTarget(io, { pr: parsed.pr, local: parsed.local, detached: true });
@@ -1169,18 +1555,21 @@ async function arbitrateCommand(io, parsed) {
     target.checklist ??= latest.receipt.checklist;
     const candidates = chooseCandidates(io, target, parsed.flags.author ?? latest.receipt.authorFamily, parsed.flags.cli ?? "auto", latest.receipt.reviewerFamily);
     const byId = new Map(latest.receipt.findings.map((item) => [item.id, item]));
-    const bodies = disputed.map((item) => ({ ...(byId.get(item.id) ?? { id: item.id }), result: item.result, reason: item.reason, tail: item.tail }));
+    const bodies = disputed.map((item) => ({ ...(byId.get(item.id) ?? { id: item.id }), result: item.result, reason: item.reason, tail: item.tail, ...(rebuttals.has(item.id) ? { rebuttal: rebuttals.get(item.id) } : {}) }));
     const subject = target.mode === "pr" ? `PR #${target.pr}，目标 \`${target.baseRef}\`` : "地基的本地提交（分支 stage-0，目标 `main`）";
+    const report = join(latest.dir, "e2e");
     const prompt = [
       readPrompt(io, "review-arbitrate.md").trimEnd(),
       "## 待仲裁的意见\n\n```json\n" + JSON.stringify(bodies, null, 2) + "\n```",
+      "## 验收依据\n\norigin/main 上的 `docs/plan.md`（这个任务那个板块的一节）、`docs/modules.json`（可写路径）、`docs/review-scope.md`（有的话），用 `git show origin/main:<路径>` 读。" +
+        (hasReport(report) ? `\n预览报告（整页截图、axe 结果）在 \`${report}\`。` : ""),
       [`只审这个提交号：\`${head}\`（${subject}），只看它相对 \`${latest.receipt.diffBase}\` 的改动。`, "只审查，不改文件，不提交，不推送，不用 GitHub 写命令；不联网，需要的 GitHub 信息已放进材料。"].join("\n"),
     ].join("\n\n") + "\n";
     const ids = disputed.map((item) => item.id);
     let outcome = null;
     let failure = "cli-failed";
     for (const cli of candidates) {
-      const attempt = invokeReviewer(io, cli, prompt, target.cwd, join(latest.dir, "arbitration-result.md"), (text) => parseArbitration(text, ids));
+      const attempt = await invokeReviewer(io, cli, prompt, target.cwd, join(latest.dir, "arbitration-result.md"), (text) => parseArbitration(text, ids));
       if (attempt.failed) {
         failure = attempt.failed;
         continue;
@@ -1192,7 +1581,6 @@ async function arbitrateCommand(io, parsed) {
     const family = CLI_FAMILY[outcome.cli];
     const session = `${outcome.cli}-${io.randomHex(12)}`;
     const rulings = outcome.rulings.map((item) => ({ ...item, key: disputed.find((entry) => entry.id === item.id).key }));
-    writeJson(join(latest.dir, "arbitration.json"), { headSha: head, round: latest.round, family, session, rulings });
     const dropped = rulings.filter((entry) => entry.ruling === "dismiss");
     const signed = new Map();
     if (dropped.length > 0 && target.mode === "pr") {
@@ -1217,6 +1605,8 @@ async function arbitrateCommand(io, parsed) {
         signed.set(item.key, item.digest);
       }
     }
+    // 签发成功了才落盘：没签上的驳回不算数，下一次审查照样核对那几条。
+    writeJson(join(latest.dir, "arbitration.json"), { headSha: head, round: latest.round, family, session, rulings });
     const dismissedFile = join(taskDir(io, task), "dismissed.json");
     const dismissed = readJson(dismissedFile) ?? [];
     for (const item of dropped) {
@@ -1227,13 +1617,24 @@ async function arbitrateCommand(io, parsed) {
       });
     }
     if (dropped.length > 0) writeJson(dismissedFile, dismissed);
-    const upheld = rulings.filter((item) => item.ruling === "uphold").length;
+    const upheld = rulings.filter((item) => item.ruling === "uphold");
+    // 要修的 = 没送仲裁的（复现了、没异议）加上仲裁维持的；里面有复现了的就计一次失败。
+    const kept = new Set(upheld.map((item) => item.id));
+    const sent = new Set(ids);
+    const toFix = repro.results.filter((item) => !sent.has(item.id) || kept.has(item.id));
+    const counted = toFix.some((item) => item.result === "reproduced");
+    // 分块审查里回执放不下的必修项没送复现和仲裁，照样要修。
+    const listed = new Set(latest.receipt.findings.map((item) => item.id));
+    const unlisted = (readJson(join(latest.dir, "chunks.json"))?.chunks ?? []).flatMap((record) => record.findings ?? []).filter((item) => isOpenMust(item) && !listed.has(item.id));
+    const lines = [...toFix.map((item) => ({ id: item.id, must: byId.get(item.id) ?? {} })), ...unlisted.map((must) => ({ id: must.id, must }))]
+      .map(({ id, must }) => `- ${id} ${must.severity} ${must.path}：${must.summary}（repro：${must.repro}）`);
     appendLatest(io, task, [
       `## 仲裁（第 ${latest.round} 轮，${outcome.cli}）`, ...rulings.map((item) => `- ${item.id}：${item.ruling}（${item.reason}）`),
-      upheld > 0 ? "至少一条维持：进入修复，不计失败次数。" : "全部驳回：同一提交重审，驳回的意见写进下一轮提示词的“已仲裁”一节。",
+      ...(lines.length === 0 ? [] : ["", "## 这一轮要修的（只修这些；上面标 open、没列在这里的不用改）", ...lines]),
+      lines.length === 0 ? "全部驳回：同一提交重审，驳回的意见写进下一轮提示词的“已仲裁”一节。" : counted ? "里面有复现了的：进入修复，计一次失败。" : "进入修复，不计失败次数。",
     ]);
-    say(io, `arbitrate: ${upheld} upheld, ${rulings.length - upheld} dismissed`);
-    return upheld > 0 ? 0 : 10;
+    say(io, `arbitrate: ${upheld.length} upheld, ${rulings.length - upheld.length} dismissed`);
+    return lines.length === 0 ? 10 : counted ? 4 : 0;
   } finally {
     target.cleanup();
   }
@@ -1281,6 +1682,404 @@ function carriedDismissed(entries, fresh) {
     id: `R${entry.round}-${entry.id}`, kind: entry.kind, severity: entry.severity, risk: entry.risk, path: entry.path, summary: entry.summary, repro: entry.repro, gate: entry.gate,
     disposition: "dismissed", arbitration: { round: entry.round, family: entry.family, headSha: entry.headSha, digest: entry.digest },
   }));
+}
+
+// ───────── 分块审查（改动太大、一遍看不完时） ─────────
+//
+// 手写的改动（不算删掉的文件，也不算根目录 .gitattributes 里标 linguist-generated 的文件）超过 CHUNK_TRIGGER 个文件，就按目录分成
+// 每块至多 CHUNK_MAX 个文件的几块，外加"块与块之间"一块，有生成的文件时再加"生成的数据"一块。每块由一次单独的只读调用审查，
+// 几块同时跑（至多 REVIEW_PARALLEL 个，默认 3）；结论合成一份回执，格式不变，签发照旧。
+// 删掉的文件和别的改动一样归进它原来目录所在的块（归不进的放进"其他文件"），另外单独列出来让那一块逐个核对删得有没有理由；只有删除的块照样审。
+// 这个任务一旦分过块，之后每轮都分块，块的划分沿用第一次的（新文件按目录归进原来的块，归不进的放进"其他文件"）。
+// 之后各轮：一块自上次审查以来没改、上次通过 → 沿用通过，不再审；改了、或上次没通过 → 复审，只看上次的必修项修好没有、这一块自上次以来的改动。
+// 熔断按块算：同一块在三个不同的被审提交上都要求修改（修了两轮还没过），或分块审查已经修了 MAX_CHUNKED_FIX_ROUNDS 轮仍是 changes，退出 12。
+// 每一轮的记录在 r<k>/chunks.json（每块的文件、这一轮怎么审的、结论、全部意见），每块的提示词和回复在 r<k>/chunks/<块>/；
+// 审到一半停下（某块调用失败、额度用完）再原样运行时，同一个被审提交上已审完的块不再审。
+
+export const CHUNK_TRIGGER = 60;
+export const CHUNK_MAX = 40;
+export const MAX_CHUNKED_FIX_ROUNDS = 5;
+const DEFAULT_PARALLEL = 3;
+const isOpenMust = (item) => item?.kind === "must" && item.disposition === "open";
+
+// .gitattributes 的一个模式换成正则（gitignore 的写法：不含 / 的按文件名在任何一层匹配，含 / 的从仓库根算；* 不跨目录，** 跨目录）。
+// 以 / 结尾的模式在 .gitattributes 里不匹配文件；带引号、以 ! 开头的不认：都返回 null。
+export function attrPattern(pattern) {
+  if (typeof pattern !== "string" || pattern === "" || pattern.endsWith("/") || pattern.startsWith('"') || pattern.startsWith("!")) return null;
+  const anchored = pattern.includes("/");
+  const text = pattern.startsWith("/") ? pattern.slice(1) : pattern;
+  let source = "";
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.startsWith("**/", i)) {
+      source += "(?:.*/)?";
+      i += 2;
+    } else if (text.startsWith("/**", i) && i + 3 === text.length) {
+      source += "/.*";
+      i += 2;
+    } else if (text[i] === "*") {
+      if (text[i + 1] === "*") {
+        source += ".*";
+        i += 1;
+      } else source += "[^/]*";
+    } else if (text[i] === "?") source += "[^/]";
+    else if (text[i] === "[") {
+      const end = text.indexOf("]", i + 2);
+      if (end < 0) source += "\\[";
+      else {
+        const body = text.slice(i + 1, end).replace(/\\/g, "\\\\");
+        source += "[" + (body.startsWith("!") ? "^" + body.slice(1) : body) + "]";
+        i = end;
+      }
+    } else source += text[i].replace(/[.+^${}()|\\\]]/g, "\\$&");
+  }
+  return new RegExp("^" + (anchored ? "" : "(?:.*/)?") + source + "$");
+}
+
+// 按 .gitattributes 的原文给出"这个路径是不是生成的文件"：linguist-generated 或 =true 记为是，-linguist-generated、!linguist-generated、=false 记为不是，后写的行优先。
+export function generatedMatcher(text) {
+  const rules = [];
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const [pattern, ...attrs] = line.split(/\s+/);
+    let value = null;
+    for (const attr of attrs) {
+      if (attr === "linguist-generated" || attr === "linguist-generated=true") value = true;
+      else if (attr === "-linguist-generated" || attr === "!linguist-generated" || attr === "linguist-generated=false") value = false;
+    }
+    const regex = value === null ? null : attrPattern(pattern);
+    if (regex) rules.push({ regex, value });
+  }
+  return (path) => {
+    let out = false;
+    for (const rule of rules) if (rule.regex.test(path)) out = rule.value;
+    return out;
+  };
+}
+
+// 按目录把文件分块：一个目录（连同子目录）不超过 max 个文件就整个放进一份；超过就按下一层拆，直接放在这一层的文件按 max 个一段；
+// 然后按路径顺序把相邻的几份拼进同一块，每块不超过 max。返回 [{ prefixes, files }]，prefixes 是目录（以 / 结尾）或单个文件的路径。
+export function splitChunks(files, max = CHUNK_MAX) {
+  const units = [];
+  const walk = (prefix, list) => {
+    if (list.length <= max && prefix !== "") {
+      units.push({ prefixes: [prefix], files: list });
+      return;
+    }
+    const direct = [];
+    const sub = new Map();
+    for (const file of list) {
+      const rest = file.slice(prefix.length);
+      const at = rest.indexOf("/");
+      if (at < 0) direct.push(file);
+      else {
+        const dir = prefix + rest.slice(0, at + 1);
+        if (!sub.has(dir)) sub.set(dir, []);
+        sub.get(dir).push(file);
+      }
+    }
+    const entries = [...direct.map((file) => ({ key: file, file })), ...[...sub].map(([dir, items]) => ({ key: dir, dir, items }))].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    let run = [];
+    const flush = () => {
+      for (let i = 0; i < run.length; i += max) units.push({ prefixes: run.slice(i, i + max), files: run.slice(i, i + max) });
+      run = [];
+    };
+    for (const entry of entries) {
+      if (entry.file) run.push(entry.file);
+      else {
+        flush();
+        walk(entry.dir, entry.items);
+      }
+    }
+    flush();
+  };
+  walk("", [...new Set(files)].sort());
+  const chunks = [];
+  for (const unit of units) {
+    const last = chunks.at(-1);
+    if (last && last.files.length + unit.files.length <= max) {
+      last.prefixes.push(...unit.prefixes);
+      last.files.push(...unit.files);
+    } else chunks.push({ prefixes: [...unit.prefixes], files: [...unit.files] });
+  }
+  return chunks;
+}
+
+// 块的名字：前三个目录（单个文件取它所在的目录），多的写"等 N 处"。
+function chunkTitle(prefixes) {
+  const shown = [...new Set(prefixes.map((path) => (path.endsWith("/") ? path : posix.dirname(path) === "." ? path : posix.dirname(path) + "/")))];
+  return shown.slice(0, 3).join("、") + (shown.length > 3 ? ` 等 ${shown.length} 处` : "");
+}
+
+// 一个路径归哪一块：前缀最长的那一块（目录前缀要以它开头，文件前缀要完全相同）；都不是返回 null。
+function chunkOfPath(defs, path) {
+  let best = null;
+  let length = -1;
+  for (const def of defs) {
+    for (const prefix of def.prefixes) {
+      const hit = prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix;
+      if (hit && prefix.length > length) {
+        best = def.id;
+        length = prefix.length;
+      }
+    }
+  }
+  return best;
+}
+
+// 块在意见编号和 latest.md 里的标签：C1、C2……，其他文件（划分之后新增、或只删除而归不进哪一块的）CX，生成的数据 G，块与块之间 S。
+export const chunkTag = (id) => (id === "extra" ? "CX" : id === "gen" ? "G" : id === "seam" ? "S" : "C" + String(id).slice(1));
+
+// 这一轮的分块；返回 null 表示不用分块。changes 是 [{ path, status }]（列不全为 null，不分块）；previous 是上一次分块审查的记录（沿用块的划分）。
+// 每块：{ id, kind: "dir" | "gen" | "seam", title, prefixes, files（这一块的全部文件，含删掉的）, deleted（其中删掉的）, touched（这次改动里归这一块的全部路径）}。
+export function planChunks({ changes, isGenerated = () => false, previous = null }) {
+  if (!Array.isArray(changes)) return null;
+  const hand = changes.filter((change) => !isGenerated(change.path));
+  const live = hand.filter((change) => change.status !== "D").map((change) => change.path);
+  const generated = changes.filter((change) => isGenerated(change.path));
+  const generatedLive = generated.filter((change) => change.status !== "D").map((change) => change.path).sort();
+  if (!previous && live.length <= CHUNK_TRIGGER) return null;
+  const defs = previous
+    ? previous.chunks.filter((chunk) => chunk.kind === "dir" && chunk.id !== "extra").map(({ id, title, prefixes }) => ({ id, title, prefixes }))
+    : splitChunks(live).map((chunk, index) => ({ id: "c" + (index + 1), title: chunkTitle(chunk.prefixes), prefixes: chunk.prefixes }));
+  const byId = new Map(defs.map((def) => [def.id, { ...def, kind: "dir", files: [], deleted: [], touched: [] }]));
+  const extra = { id: "extra", kind: "dir", title: "其他文件", prefixes: [], files: [], deleted: [], touched: [] };
+  for (const change of hand) {
+    const id = chunkOfPath(defs, change.path);
+    const chunk = id ? byId.get(id) : extra;
+    chunk.touched.push(change.path);
+    chunk.files.push(change.path);
+    if (change.status === "D") chunk.deleted.push(change.path);
+  }
+  const chunks = [...byId.values(), extra].filter((chunk) => chunk.files.length > 0).map((chunk) => ({ ...chunk, files: chunk.files.sort(), deleted: chunk.deleted.sort() }));
+  if (generated.length > 0) {
+    const files = generated.map((change) => change.path).sort();
+    const deleted = generated.filter((change) => change.status === "D").map((change) => change.path).sort();
+    chunks.push({ id: "gen", kind: "gen", title: "生成的数据", prefixes: [], files, deleted, touched: files });
+  }
+  chunks.push({ id: "seam", kind: "seam", title: "块与块之间", prefixes: [], files: [], deleted: [], touched: changes.map((change) => change.path) });
+  return { hand: live.length, generated: generatedLive.length, chunks };
+}
+
+// 上一次分块审查的记录：之前各轮里最近一个有 chunks.json 的。
+function lastChunkRecord(prior) {
+  for (const item of [...prior].reverse()) {
+    const record = readJson(join(item.dir, "chunks.json"));
+    if (record?.schema === 1 && Array.isArray(record.chunks)) return record;
+  }
+  return null;
+}
+
+// 这一块这一轮怎么审：full（第一次，从头审）、delta（复审）或 carried（自上次审查以来没改、上次通过，沿用）。
+// 上次没通过、但它的必修项都已被仲裁驳回、文件也没改的，同样沿用（算通过）。changedSince(提交号) 给出那个提交以来改过的路径，读不出为 null（当作改过）。
+export function decideChunk(chunk, previous, { changedSince, dismissedKeys = new Set() }) {
+  const prev = previous?.chunks?.find((item) => item.id === chunk.id) ?? null;
+  if (!prev || !SHA40.test(String(prev.reviewedHead))) return { mode: "full", since: null, prior: [], prev: null };
+  const relevant = new Set([...chunk.touched, ...(Array.isArray(prev.files) ? prev.files : [])]);
+  const moved = changedSince(prev.reviewedHead);
+  const changed = moved === null || moved.some((path) => relevant.has(path));
+  const prior = (Array.isArray(prev.findings) ? prev.findings : []).filter((item) => isOpenMust(item) && !dismissedKeys.has(findingKey(item)));
+  if (!changed && (prev.verdict === "approve" || (prev.verdict === "changes" && prior.length === 0))) return { mode: "carried", since: prev.reviewedHead, prior: [], prev };
+  return { mode: "delta", since: prev.reviewedHead, prior, prev };
+}
+
+// 分块审查的一块回复：格式同 parseReviewerOutput；另外结论要和意见对得上（approve 不能有 must，changes 至少一条 must，must 都有 repro），对不上按格式不对重问一次。
+export function parseChunkOutput(text) {
+  const parsed = parseReviewerOutput(text);
+  if (parsed.errors.length > 0) return parsed;
+  const musts = parsed.findings.filter((item) => item !== null && typeof item === "object" && item.kind === "must");
+  const errors = [];
+  if ((parsed.verdict === "approve" && musts.length > 0) || (parsed.verdict === "changes" && musts.length === 0)) errors.push("verdict-findings");
+  if (musts.some((item) => typeof item.repro !== "string" || item.repro.trim() === "")) errors.push("missing-repro");
+  return errors.length > 0 ? { verdict: null, findings: [], closes: [], errors } : parsed;
+}
+
+const INLINE_FILES = 60;
+// 一块的文件数；有删掉的另写出来。
+const countText = (item) => `${item.files.length} 个文件${(item.deleted?.length ?? 0) > 0 ? `，其中删掉 ${item.deleted.length} 个` : ""}`;
+const fileList = (files, chunkDir) => (files.length <= INLINE_FILES ? files.map((path) => "- `" + path + "`").join("\n") : `清单在 \`${join(chunkDir, "chunk.md")}\`（共 ${files.length} 个）。`);
+
+// 一块的提示词里附在格式说明之前的那一节。
+function chunkSectionText(target, plan, chunk, decision, chunkDir) {
+  const tag = chunkTag(chunk.id);
+  const lines = [
+    "## 分块审查：这一次只审其中一块", "",
+    `这次改动有 ${plan.hand} 个手写文件${plan.generated > 0 ? `，另有 ${plan.generated} 个标成生成的文件` : ""}，一遍看不完，分成 ${plan.chunks.length} 块，每块由一次单独的审查负责：`,
+    ...plan.chunks.map((item) => `- ${chunkTag(item.id)} ${item.title}${item.kind === "seam" ? "" : `（${countText(item)}）`}`), "",
+  ];
+  const deleted = chunk.deleted ?? [];
+  const live = chunk.files.filter((path) => !deleted.includes(path));
+  const deletedSection = deleted.length === 0 ? [] : [`这一块里删掉的文件（${deleted.length} 个）：`, fileList(deleted, chunkDir), "",
+    "逐个核对删得有没有理由：对应的功能是不是确实不要了、别处还有没有引用它、删掉的是不是校验、测试、CI 或守护文件。删错了给 must，path 写被删的文件。", ""];
+  if (chunk.kind === "dir") {
+    lines.push(`你负责 ${tag}「${chunk.title}」，这一块的文件：`, live.length > 0 ? fileList(live, chunkDir) : "（没有现有的文件，只有删除）", "", ...deletedSection,
+      "需要时可以打开别的文件弄清上下文，但只报这一块文件里的问题（path 写这一块里的文件）；跨块的接口不一致，报在属于这一块的那一边。别的块、生成的数据、块与块之间的衔接另有审查，不用管。");
+  } else if (chunk.kind === "gen") {
+    lines.push(`你负责 ${tag}「生成的数据」：下面这些文件在 .gitattributes 里标成了生成的文件（linguist-generated），不逐行审：`, live.length > 0 ? fileList(live, chunkDir) : "（没有现有的文件，只有删除）", "", ...deletedSection,
+      "找到生成它们的脚本，审生成规则：和对应的验收（金额、角色、边界、时区）对得上没有；抽查 3 到 5 个文件（锁定验收用到的优先），核对内容确实按规则生成。找不到生成脚本、或标成生成的文件里混进了手写内容，给 must。");
+  } else {
+    lines.push(`你负责 ${tag}「块与块之间」：其余各块只看自己的文件，块内部的问题不用报。你只看跨块的事：共享的接口、类型和数据契约在提供的一边和调用的一边是否一致；` +
+      "接线表（docs/wiring.md，有的话）和实际实现是否对得上；全局配置、依赖、脚本和计划是否一致；docs/ 下的说明和实际改动是否一致。");
+  }
+  lines.push("");
+  if (decision.mode === "full") {
+    lines.push("这一块只由你审：把必修问题尽量列全，之后不会再有人从头看这一块。");
+  } else {
+    const range = chunk.kind === "seam" ? `\`git diff ${decision.since} ${target.headSha}\`` : `\`git diff ${decision.since} ${target.headSha} -- <上面这一块的文件>\``;
+    lines.push(`这是复审：这一块在提交 \`${decision.since}\` 上审过。这次只看两件事：`,
+      "1. 上次的必修项（下面列出）逐条核对修好没有；没修好的照原样再报，path 和 summary 一字不改。",
+      `2. 这一块自上次以来的改动有没有带来新问题：${range}。`,
+      "没改的部分上次已经完整审过，不要从头再看；那里的问题只有 P1、并且给得出在被审提交上会失败的 repro，才报。", "", "上次的必修项：",
+      ...(decision.prior.length > 0 ? decision.prior.map((item) => `- ${item.id} ${item.severity} \`${item.path}\`：${item.summary}（repro：${item.repro}）`) : ["（没有）"]));
+  }
+  return lines.join("\n") + "\n";
+}
+
+// 上一次分块审查在审完之前停下（最后一轮有 chunk-plan.json、被审提交相同、还没有 receipt.json）：接着用那一轮，已审完的块不再审。
+function openChunkRound(io, target) {
+  const last = roundNumbers(io, target.task).at(-1);
+  if (last !== undefined) {
+    const dir = roundDir(io, target.task, last);
+    const saved = readJson(join(dir, "chunk-plan.json"));
+    if (saved?.headSha === target.headSha && !existsSync(join(dir, "receipt.json"))) return { round: last, dir, saved };
+  }
+  return { ...newRound(io, target.task), saved: null };
+}
+
+// 至多 limit 个同时跑，结果按 items 的顺序。
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      out[index] = await fn(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return out;
+}
+
+const parallelism = (io) => Math.min(8, Math.max(1, Math.floor(Number(io.env.REVIEW_PARALLEL ?? DEFAULT_PARALLEL)) || DEFAULT_PARALLEL));
+
+// 按块的升级判定：{ escalate, notes }。records 是这一轮每块的记录（chunks.json 的 chunks）。
+function chunkOutcome(prior, records, receipt) {
+  const notes = [];
+  if (receipt.verdict !== "changes") return { escalate: false, notes };
+  for (const record of records) {
+    if (record.verdict === "changes" && Array.isArray(record.changesHeads) && record.changesHeads.length >= 3) {
+      notes.push(`${chunkTag(record.id)} ${record.title} 在三个不同的被审提交上都要求修改：修了两轮还没过，升级（退出 12）。`);
+    }
+  }
+  const heads = new Set(prior.filter(({ dir, receipt: item }) => item.verdict === "changes" && existsSync(join(dir, "chunks.json"))).map(({ receipt: item }) => item.headSha));
+  heads.add(receipt.headSha);
+  if (heads.size > MAX_CHUNKED_FIX_ROUNDS) notes.push(`分块审查已经修了 ${MAX_CHUNKED_FIX_ROUNDS} 轮还没通过，升级（退出 12）。`);
+  return { escalate: notes.length > 0, notes };
+}
+
+const modeText = (record) => (record.mode === "full" ? "完整审查" : record.mode === "delta" ? `复审（自 ${String(record.since).slice(0, 12)}）` : `沿用（自 ${String(record.since).slice(0, 12)} 起没改）`);
+
+// 分块审查的 latest.md：每块一行，再列全部必修项（回执放不下的也列，照样要修）。
+function chunkSummaryLines(receipt, chunks, notes) {
+  const records = chunks.chunks;
+  const musts = records.flatMap((record) => (record.mode === "carried" ? [] : record.findings.filter(isOpenMust)));
+  return [
+    `# 审查结果（任务第 ${receipt.round} 轮，分块审查）`, `被审提交：${receipt.headSha}`, `清单：${receipt.checklist}；结论：${receipt.verdict}；审查者：${receipt.reviewerTool}（${receipt.reviewerFamily}）`, "",
+    `手写 ${chunks.hand} 个文件${chunks.generated > 0 ? `、生成的 ${chunks.generated} 个` : ""}，分 ${records.length} 块：`, "",
+    "| 块 | 文件 | 这一轮 | 结论 | 必修 |", "|---|---|---|---|---|",
+    ...records.map((record) => `| ${chunkTag(record.id)} ${record.title} | ${record.kind === "seam" ? "—" : record.files.length}${(record.deleted?.length ?? 0) > 0 ? `（删 ${record.deleted.length}）` : ""} | ${modeText(record)} | ${record.verdict} | ${record.mode === "carried" ? 0 : record.findings.filter(isOpenMust).length} |`), "",
+    ...(musts.length > 0 ? ["必修项（全部）："] : []),
+    ...musts.map((item) => `- [open] ${item.id} ${item.severity} ${item.path}：${item.summary}（repro：${item.repro}）`),
+    ...(receipt.truncated > 0 ? [`回执的大小有上限，有 ${receipt.truncated} 条意见没放进回执；上面列的必修项是全的，照样要修。`] : []),
+    ...notes,
+  ];
+}
+
+async function chunkedReview(io, target, { plan, previous, prior, author, dismissed, flags }) {
+  const dismissedKeys = new Set(dismissed.map((entry) => entry.key));
+  const moved = new Map();
+  const changedSince = (since) => {
+    if (!moved.has(since)) {
+      const out = tryGit(io, ["diff", "--no-renames", "--name-only", "-z", since, target.headSha]);
+      moved.set(since, out === null ? null : out.split("\0").filter(Boolean));
+    }
+    return moved.get(since);
+  };
+  const decisions = plan.chunks.map((chunk) => decideChunk(chunk, previous, { changedSince, dismissedKeys }));
+  const { round, dir, saved } = openChunkRound(io, target);
+  if (!saved || !existsSync(join(dir, "materials.md"))) writeFileSync(join(dir, "materials.md"), buildMaterials(io, target, dir));
+  const candidates = chooseCandidates(io, target, author.family, flags.cli ?? "auto");
+  const cli = saved && candidates.includes(saved.cli) ? saved.cli : candidates[0];
+  const session = saved && saved.cli === cli && SESSION.test(String(saved.session)) ? saved.session : `${cli}-${io.randomHex(12)}`;
+  writeJson(join(dir, "chunk-plan.json"), {
+    headSha: target.headSha, cli, session, hand: plan.hand, generated: plan.generated, createdAt: saved?.createdAt ?? nowIso(io),
+    chunks: plan.chunks.map((chunk, index) => ({ id: chunk.id, title: chunk.title, files: chunk.files.length, mode: decisions[index].mode })),
+  });
+  const todo = plan.chunks.map((chunk, index) => ({ chunk, decision: decisions[index] })).filter(({ decision }) => decision.mode !== "carried");
+  const count = (mode) => decisions.filter((item) => item.mode === mode).length;
+  say(io, `分块审查：手写 ${plan.hand} 个文件${plan.generated > 0 ? `、生成的 ${plan.generated} 个` : ""}，分 ${plan.chunks.length} 块；这一轮审 ${todo.length} 块（完整 ${count("full")}、复审 ${count("delta")}），沿用 ${count("carried")} 块的通过。`);
+  let finished = 0;
+  const section = dismissedSection(dismissed);
+  const results = await mapLimit(todo, parallelism(io), async ({ chunk, decision }) => {
+    const chunkDir = join(dir, "chunks", chunk.id);
+    const answerFile = join(chunkDir, "answer.json");
+    const done = readJson(answerFile);
+    if (done && done.headSha === target.headSha && done.cli === cli && done.mode === decision.mode && done.parsed) {
+      finished += 1;
+      return { chunk, decision, parsed: done.parsed };
+    }
+    mkdirSync(chunkDir, { recursive: true });
+    const listed = chunk.files.map((path) => "- " + path + (chunk.deleted.includes(path) ? "（删除）" : ""));
+    writeFileSync(join(chunkDir, "chunk.md"), `# ${chunkTag(chunk.id)} ${chunk.title}\n\n` + (listed.length > 0 ? listed.join("\n") : "（不按文件分）") + "\n");
+    const prompt = buildPrompt(io, target, { dir, dismissedSection: section, chunkSection: chunkSectionText(target, plan, chunk, decision, chunkDir) });
+    writeFileSync(join(chunkDir, "prompt.md"), prompt);
+    const resultPath = join(chunkDir, "result.md");
+    const attempt = await invokeReviewer(io, cli, prompt, target.cwd, resultPath, parseChunkOutput);
+    finished += 1;
+    say(io, `分块审查进度：${finished}/${todo.length}（${chunkTag(chunk.id)} ${attempt.failed ? "没审成" : attempt.parsed.verdict}）`);
+    if (attempt.failed) return { chunk, decision, failed: attempt.failed, errors: attempt.errors ?? [], resultPath };
+    const parsed = { verdict: attempt.parsed.verdict, findings: attempt.parsed.findings, closes: attempt.parsed.closes };
+    writeJson(answerFile, { headSha: target.headSha, cli, mode: decision.mode, parsed });
+    return { chunk, decision, parsed };
+  });
+  const failed = results.filter((item) => item.failed);
+  if (failed.length > 0) {
+    const first = failed[0];
+    const why = first.errors.length > 0 ? "（" + first.errors.join("、") + "；回复原文在 " + first.resultPath + "）" : "";
+    throw new Stop(20, first.failed, `${failed.map((item) => chunkTag(item.chunk.id)).join("、")} 没审成：` +
+      (first.failed === "format" ? "审查者两次都没有按格式收尾" : "审查命令行调用失败") + why + `。已审完的块存在 ${join(dir, "chunks")}，原样再运行只补审没审成的块。`);
+  }
+  const got = new Map(results.map((item) => [item.chunk.id, item]));
+  const records = [];
+  const fresh = [];
+  const closes = new Set();
+  plan.chunks.forEach((chunk, index) => {
+    const decision = decisions[index];
+    const base = { id: chunk.id, kind: chunk.kind, title: chunk.title, prefixes: chunk.prefixes, files: chunk.files, deleted: chunk.deleted, mode: decision.mode, since: decision.since };
+    const result = got.get(chunk.id);
+    if (!result) {
+      records.push({ ...base, reviewedHead: decision.prev.reviewedHead, verdict: "approve", findings: [], changesHeads: decision.prev.changesHeads ?? [] });
+      return;
+    }
+    const tag = chunkTag(chunk.id);
+    const findings = normalizeFindings(result.parsed.findings).map((item, n) => ({ ...item, id: `${tag}-F${n + 1}` }));
+    fresh.push(...findings);
+    for (const item of result.parsed.closes ?? []) closes.add(item);
+    const heads = [...(decision.prev?.changesHeads ?? [])];
+    if (result.parsed.verdict === "changes" && !heads.includes(target.headSha)) heads.push(target.headSha);
+    records.push({ ...base, reviewedHead: target.headSha, verdict: result.parsed.verdict, findings, changesHeads: heads });
+  });
+  const verdict = records.some((record) => record.verdict === "human") ? "human" : fresh.some(isOpenMust) ? "changes" : "approve";
+  const reviewer = { family: CLI_FAMILY[cli], tool: cli + "-cli", session };
+  const built = buildReceipt(io, target, { round, author, reviewer, parsed: { verdict, findings: fresh, closes: [...closes] }, prior, flags, dismissed });
+  const receipt = fitReceipt(built, target.pr, { dropMusts: true });
+  if (!receipt) throw new Stop(20, "too-large", `回执超过签发上限（编码后 ${MAX_RECEIPT_CHARS} 字），丢掉能丢的意见后仍然放不下`);
+  const checked = validateReceipt(receipt, validationContext(target));
+  if (!checked.ok) throw new Stop(20, "invalid", checked.errors.join("、") + "（每块的回复原文在 " + join(dir, "chunks") + "）");
+  writeJson(join(dir, "chunks.json"), { schema: 1, headSha: target.headSha, hand: plan.hand, generated: plan.generated, chunks: records });
+  writeJson(join(dir, "receipt.json"), receipt);
+  return await finishReview(io, target, { receipt, dir, prior });
 }
 
 // ───────── 后台作业 ─────────
@@ -1354,6 +2153,13 @@ async function viaJob(io, argv, parsed) {
     }
     if (io.now().getTime() >= deadline) break;
     await io.sleep(POLL_MS);
+  }
+  // 分块审查要跑好几块：把后台作业最近一行"分块审查……"带出来，调用方据此判断进度在不在走。
+  try {
+    const line = readFileSync(file.replace(/\.json$/, ".log"), "utf8").split(/\r?\n/).filter((text) => text.startsWith("分块审查")).at(-1);
+    if (line) say(io, line);
+  } catch {
+    // 还没有日志
   }
   say(io, "审查还在后台运行，原样再运行这条命令。");
   return 5;

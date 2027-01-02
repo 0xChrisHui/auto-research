@@ -91,7 +91,7 @@ function pr(repo, files, { exec } = {}) {
 
 // 子进程运行真实入口：node guard.mjs <base> <head> <目标分支> <头分支>。
 function guard(repo, { base, head }, { target = "main", branch = BRANCH } = {}) {
-  const result = spawnSync(process.execPath, [guardPath, base, head, target, branch], { cwd: repo.dir, encoding: "utf8", env, timeout: 60000 });
+  const result = spawnSync(process.execPath, [guardPath, base, head, target, branch], { cwd: repo.dir, encoding: "utf8", env, timeout: 60000, windowsHide: true });
   if (result.error) throw result.error;
   return { code: result.status, stderr: result.stderr.trim(), stdout: result.stdout };
 }

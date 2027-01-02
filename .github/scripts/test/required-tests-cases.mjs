@@ -16,7 +16,7 @@ import { CHANGES, MODULES, PLAN, checkInput, delta, editRegistry, json, linkRow,
 
 const SCRIPT = fileURLToPath(new URL("../../../.ai/bin/required-tests.mjs", import.meta.url));
 const REG = "e2e/support/required-tests.json";
-const cli = (dir, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: "utf8" });
+const cli = (dir, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: "utf8", windowsHide: true });
 const codesOf = (errors) => errors.map((e) => e.code);
 const run = (overrides = {}, extra = {}) => checkRecords(checkInput(projectFiles(overrides), extra));
 const caseAt = (i) => (v) => v.cases[i];
@@ -839,7 +839,7 @@ test("RT-38 e2e.yml 的绑定步骤：写 e2e-binding.json 且一并上传；脚
   assert.ok(stepAt > 0, "有绑定步骤，提交号取自 deploy 任务的输出");
   assert.match(text.slice(text.lastIndexOf("      - ", stepAt), stepAt), /if: \$\{\{ always\(\) \}\}/, "测试失败时也写记录");
   const block = /run: \|\n((?: {10}.*\n)+)/.exec(text.slice(stepAt))[1].split("\n").map((l) => l.slice(10)).join("\n");
-  const probe = spawnSync("bash", ["-c", "command -v sha256sum"], { encoding: "utf8" });
+  const probe = spawnSync("bash", ["-c", "command -v sha256sum"], { encoding: "utf8", windowsHide: true });
   if (probe.status !== 0) return; // 没有 bash 或 sha256sum 的机器上只做上面的文本核对
   const dir = makeFixtureDir("rt38");
   mkdirSync(join(dir, "test-results"), { recursive: true });
@@ -847,7 +847,7 @@ test("RT-38 e2e.yml 的绑定步骤：写 e2e-binding.json 且一并上传；脚
   const reportText = JSON.stringify(allPassFor(["foundation:home-health"]));
   writeFileSync(join(dir, "test-results/report.json"), reportText);
   writeFileSync(join(dir, "playwright-report/we ird$name.json"), "{}"); // 文件名含空格和 $：不进记录
-  const r = spawnSync("bash", ["-c", block], { cwd: dir, encoding: "utf8", env: { ...process.env, DEPLOYMENT_SHA: SHA, GITHUB_RUN_ID: "77", GITHUB_RUN_ATTEMPT: "1", GITHUB_REPOSITORY: "o/r", GITHUB_WORKFLOW: "test preview e2e" } });
+  const r = spawnSync("bash", ["-c", block], { cwd: dir, encoding: "utf8", env: { ...process.env, DEPLOYMENT_SHA: SHA, GITHUB_RUN_ID: "77", GITHUB_RUN_ATTEMPT: "1", GITHUB_REPOSITORY: "o/r", GITHUB_WORKFLOW: "test preview e2e" }, windowsHide: true });
   assert.equal(r.status, 0, r.stderr);
   const binding = JSON.parse(readFileSync(join(dir, "e2e-binding.json"), "utf8"));
   assert.equal(binding.sha, SHA);

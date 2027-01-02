@@ -811,6 +811,7 @@ describe("O-7（入口）：integration 入口按档位选链，收到另一条�
         GITHUB_EVENT_PATH: join(dir, "event.json"), GITHUB_OUTPUT: join(dir, "output.txt"),
         FAKE_GH_ROUTES: join(dir, "routes.json"), FAKE_GH_ARTIFACTS: join(dir, "artifacts.json"), FAKE_GH_LOG: join(dir, "calls.log"),
       },
+      windowsHide: true,
     });
     const text = readFileSync(join(dir, "output.txt"), "utf8");
     let releases = null;

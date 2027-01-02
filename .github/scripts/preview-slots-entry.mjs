@@ -433,7 +433,7 @@ function commandLineContext(env) {
       show: defaultIo.show,
       postStatus: ({ sha, state, context, description }) => {
         execFileSync("gh", ["api", "--method", "POST", "repos/" + repo + "/statuses/" + sha, "-f", "state=" + state, "-f", "context=" + context, "-f", "target_url=" + runUrl, "-f", "description=" + description],
-          { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
+          { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       },
       summary: (text) => {
         console.log(text);

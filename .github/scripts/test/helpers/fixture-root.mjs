@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 export function fixtureRoot() {
   if (process.env.M5_FIXTURE_DIR) return process.env.M5_FIXTURE_DIR;
   const here = dirname(fileURLToPath(import.meta.url));
-  const top = execFileSync("git", ["-C", here, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+  const top = execFileSync("git", ["-C", here, "rev-parse", "--show-toplevel"], { encoding: "utf8", windowsHide: true }).trim();
   return join(top, "local", "test-fixtures");
 }
 

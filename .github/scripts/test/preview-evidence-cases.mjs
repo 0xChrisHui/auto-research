@@ -55,6 +55,7 @@ describe("导入 preview-evidence.mjs 没有副作用", () => {
     const script = "await import(" + JSON.stringify(moduleUrl) + "); console.log(JSON.stringify({ exitCode: process.exitCode ?? null }));";
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
       cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot },
+      windowsHide: true,
     });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stderr, "");
@@ -256,6 +257,7 @@ describe("publish 模式：证据文件记下 e2e.yml 的运行号", () => {
         FAKE_GH_ROUTES: join(dir, "routes.json"), TEST_VERCEL_PROJECT_ID: cfg.projectId, TEST_VERCEL_DEPLOYMENT_ENV: cfg.env, TEST_VERCEL_ACTOR_ID: cfg.actorId,
         TEST_VERCEL_PROJECT_SLUG: cfg.slug, TEST_VERCEL_PREVIEW_SUFFIX: cfg.suffix, PRODUCTION_ORIGIN: cfg.productionOrigin,
       },
+      windowsHide: true,
     });
     return { status: result.status, stderr: result.stderr, output: readFileSync(join(dir, "output.txt"), "utf8"), evidence: JSON.parse(readFileSync(join(dir, "deployment-evidence.json"), "utf8")) };
   }

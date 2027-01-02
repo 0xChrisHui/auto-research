@@ -19,7 +19,7 @@ const posix = (path) => path.replaceAll("\\", "/");
 const PR = 5;
 
 function probeBash() {
-  const probe = spawnSync("bash", ["-c", 'for c in git node jq timeout; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8" });
+  const probe = spawnSync("bash", ["-c", 'for c in git node jq timeout; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8", windowsHide: true });
   if (probe.error) return "找不到 bash（" + probe.error.code + "），title-cases 没有运行";
   if (probe.status !== 0 || probe.stdout.trim() !== "ok") return "bash 缺少需要的命令（" + (probe.stdout || probe.stderr).trim() + "），title-cases 没有运行";
   return false;
@@ -66,7 +66,7 @@ const REVIEW_STUB = "console.log('review stub 0');\nprocess.exit(0);\n";
 
 const dirs = [];
 after(() => dirs.forEach(removeFixtureDir));
-const git = (dir, ...args) => execFileSync("git", ["-C", dir, "-c", "core.autocrlf=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const git = (dir, ...args) => execFileSync("git", ["-C", dir, "-c", "core.autocrlf=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 
 let prototypeWorld;
 function prototype() {
@@ -129,7 +129,7 @@ function world(name, { branch = "module/shop", title = "[未通过] shop", draft
       return env;
     },
     run(script = "automerge.sh", ...args) {
-      const result = spawnSync("bash", [posix(join(tpl, ".ai", "bin", script)), ...(args.length ? args : [String(PR)])], { cwd: work, env: w.env(), encoding: "utf8", timeout: 180000 });
+      const result = spawnSync("bash", [posix(join(tpl, ".ai", "bin", script)), ...(args.length ? args : [String(PR)])], { cwd: work, env: w.env(), encoding: "utf8", timeout: 180000, windowsHide: true });
       return { code: result.status, out: result.stdout, err: result.stderr };
     },
   };
@@ -224,8 +224,8 @@ describe("failure-title.sh", { skip: skipReason }, () => {
     const { tpl } = prototype();
     const dir = makeFixtureDir("title-lib");
     dirs.push(dir);
-    execFileSync("git", ["-C", dir, "init", "-q", "-b", "main"]);
-    const result = spawnSync("bash", [posix(join(tpl, ".ai", "bin", "failure-title.sh")), ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, CEZ_BASE: "", CEZ_BRANCH: "" } });
+    execFileSync("git", ["-C", dir, "init", "-q", "-b", "main"], { windowsHide: true });
+    const result = spawnSync("bash", [posix(join(tpl, ".ai", "bin", "failure-title.sh")), ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, CEZ_BASE: "", CEZ_BRANCH: "" }, windowsHide: true });
     return { code: result.status, out: result.stdout.trim() };
   }
 

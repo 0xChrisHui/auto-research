@@ -347,6 +347,7 @@ describe("I-4b：按手册的恢复步骤", () => {
     const cli = spawnSync(process.execPath, ["--import", preload, releasePreview, "--pr", String(x.number), "--print-approval", "--merged", x.sha], {
       cwd: w.repo.dir, encoding: "utf8",
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_REPOSITORY: REPO, FAKE_GH_ROUTES: join(dir, "routes.json") },
+      windowsHide: true,
     });
     assert.equal(cli.status, 0, cli.stderr + cli.stdout);
     const record = JSON.parse(cli.stdout);
@@ -691,6 +692,7 @@ describe("I-12 到 I-15：入口脚本、信号输出与全量开关", () => {
         GITHUB_EVENT_PATH: join(dir, "event.json"), GITHUB_OUTPUT: join(dir, "output.txt"),
         FAKE_GH_ROUTES: join(dir, "routes.json"), FAKE_GH_ARTIFACTS: join(dir, "artifacts.json"), FAKE_GH_LOG: join(dir, "calls.log"), ...env,
       },
+      windowsHide: true,
     });
     const text = readFileSync(join(dir, "output.txt"), "utf8");
     let calls = [];
@@ -871,6 +873,7 @@ function migrateRun(repo, releases) {
   const output = execFileSync(process.execPath, ["--import", registerPg, migrateDriver], {
     cwd: repo.dir, input: JSON.stringify({ mode: "collect", releases }), encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
     env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot },
+    windowsHide: true,
   });
   return JSON.parse(output.trim().split("\n").at(-1));
 }

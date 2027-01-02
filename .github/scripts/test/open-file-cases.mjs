@@ -2,7 +2,8 @@
 // 不真的打开任何程序：用注入的假 spawn 记录调用；真实 CLI 只测会被拒绝的情况（拒绝发生在起子进程之前）。
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -144,10 +145,18 @@ describe("打开", () => {
 
 describe("命令行", () => {
   test("OF-13 没有参数或参数多余：退出 2；被拒的文件（项目目录外）：退出 1 且不打印路径", () => {
-    assert.equal(spawnSync(process.execPath, [script], { encoding: "utf8" }).status, 2);
-    assert.equal(spawnSync(process.execPath, [script, "a.md", "b.md"], { encoding: "utf8" }).status, 2);
-    const r = spawnSync(process.execPath, [script, join(outside, "secret.md")], { encoding: "utf8" });
-    assert.equal(r.status, 1);
-    assert.ok(!r.stdout.includes("secret.md"), r.stdout);
+    assert.equal(spawnSync(process.execPath, [script], { encoding: "utf8", windowsHide: true }).status, 2);
+    assert.equal(spawnSync(process.execPath, [script, "a.md", "b.md"], { encoding: "utf8", windowsHide: true }).status, 2);
+    // 项目装在 git 根时，夹具根 local/ 也在项目里面：这里"项目之外"的文件要放到系统临时目录。
+    const elsewhere = mkdtempSync(join(tmpdir(), "open-file-outside-"));
+    try {
+      writeFileSync(join(elsewhere, "secret.md"), "outside\n");
+      const r = spawnSync(process.execPath, [script, join(elsewhere, "secret.md")], { encoding: "utf8", windowsHide: true });
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /文件不在项目目录内/);
+      assert.ok(!r.stdout.includes("secret.md"), r.stdout);
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
   });
 });

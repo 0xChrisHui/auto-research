@@ -229,7 +229,7 @@ function apply(root, changes) {
 }
 
 function git(root, args, input) {
-  const r = spawnSync("git", args, { cwd: root, input, maxBuffer: 256 * 1024 * 1024 });
+  const r = spawnSync("git", args, { cwd: root, input, maxBuffer: 256 * 1024 * 1024, windowsHide: true });
   if (r.error || r.status === null) {
     throw new Error(`git 没有跑成（${r.error?.message ?? "被中断"}）。先确认 git 能运行。`);
   }
@@ -396,16 +396,28 @@ function stageCommands(root, paths, isRemoved = () => false) {
   ];
 }
 
+// 云端版谁开发、谁审查（set-agents.mjs 的 FILES，两边一致由测试核对）：定型后由 AI 按你的选择改，
+// 不在原件包里，所以云端版的提交命令总是带上它们（磁盘上有的才列；没改过的列上也不会多出改动）。
+export const AGENT_FILES = Object.freeze([
+  ".ai/cezar/agents.json",
+  ".ai/cezar/workflows/final-report.yaml",
+  ".ai/cezar/workflows/foundation-delivery.yaml",
+  ".ai/cezar/workflows/foundation-revision.yaml",
+  ".ai/cezar/workflows/module-delivery.yaml",
+  ".ai/cezar/workflows/smoke.yaml",
+]);
+
 // 这一版改到、删到的模板文件（和原件不一样的），加上 .ai/executor 和原件包。另一版才改的文件，磁盘上还是
 // 模板原样时也列上：切换过的项目里它们是刚取回的原件，漏了就提交不上去；本来就没动过的，列上也不会多出改动。
-function versionCommands(root, originals, side) {
+function versionCommands(root, originals, side, executor) {
   const removed = new Set();
   const paths = [...new Set([...originals.keys(), ...side.overwrite])].filter((f) => {
     const after = valueIn(side, originals, f);
     if (after === null) removed.add(f);
     return hashOf(after) !== hashOf(originals.get(f) ?? null) || hashOf(readIfFile(path.join(root, f))) === hashOf(after);
   });
-  return stageCommands(root, [...paths, CHOSEN, STORE], (f) => removed.has(f));
+  const agents = executor === "cloud" ? AGENT_FILES.filter((f) => readIfFile(path.join(root, f)) !== null) : [];
+  return stageCommands(root, [...paths, ...agents, CHOSEN, STORE], (f) => removed.has(f));
 }
 
 // --print-paths：定型或切换过的项目，按原件包重新算出那两行命令。
@@ -417,7 +429,7 @@ export function printPaths(dir) {
   }
   checkExecutor(chosen);
   const { originals } = readStore(root);
-  return versionCommands(root, originals, generate([...originals.keys()], (f) => originals.get(f), chosen));
+  return versionCommands(root, originals, generate([...originals.keys()], (f) => originals.get(f), chosen), chosen);
 }
 
 export function setExecutor(dir, executor, { dryRun = false, force = false } = {}) {
@@ -481,7 +493,7 @@ export function setExecutor(dir, executor, { dryRun = false, force = false } = {
   writeStore(root, originals, side, executor); // 先存原件，再动文件
   apply(root, merge.changes);
   fs.writeFileSync(path.join(root, CHOSEN), `${executor}\n`);
-  plan.commands = versionCommands(root, originals, side);
+  plan.commands = versionCommands(root, originals, side, executor);
   return plan;
 }
 
@@ -498,7 +510,7 @@ function merge3(base, ours, theirs, baseLabel) {
       return p;
     });
     const r = spawnSync("git", ["merge-file", "-p", "-L", "你现在的内容", "-L", baseLabel, "-L", "新版", o, b, t],
-      { maxBuffer: 64 * 1024 * 1024 });
+      { maxBuffer: 64 * 1024 * 1024, windowsHide: true });
     // 退出码：0 干净；1～127 是冲突处数；其余是出错。
     if (r.error || r.status === null || r.status < 0 || r.status > 127) {
       throw new Error(`git merge-file 没有跑成（${r.error?.message ?? r.stderr.toString("utf8").trim()}）。先确认 git 能运行。`);
@@ -556,7 +568,7 @@ const REDO = {
   ],
   local: [
     "一台能长时间开着的电脑和支持 /goal 的 AI 命令行（高保障档还要给 AI 单独开一个 GitHub 账号）",
-    "这台电脑上的执行副本和环境文件（测试密钥要重新放过去）",
+    "这台电脑上项目目录的环境文件（测试密钥要重新放过去）",
     "接入清单和 D1、D3 按本地版再做一遍；原来的服务器和机器账号不再用，记得停掉、撤销令牌",
   ],
 };

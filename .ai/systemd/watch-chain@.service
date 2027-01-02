@@ -1,0 +1,12 @@
+# Server watchdog for one project (manual 3.5.3 "服务器看护"): started every 10 minutes by watch-chain@<project>.timer. It only reads the
+# ledger, the submit service's state and the server checkout, and sends notices; it never restarts, cancels or edits anything.
+# It reads the same settings file as submit-modules@<project>.service.
+[Unit]
+Description=Cezar chain watchdog for %i
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/cezar-state/%i/submit-modules.env
+ExecStart=/usr/bin/bash -c 'export PATH="$HOME/.local/bin:$PATH"; exec node "$CEZAR_PROJECT_ROOT/.ai/bin/watch-chain.mjs" "$1"' _ %i
+UMask=0077
+TimeoutStartSec=120s

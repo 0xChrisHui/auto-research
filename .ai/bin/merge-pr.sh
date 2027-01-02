@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: merge-pr.sh <PR> [--as-maintainer --sha <40-hex head>]
+# Usage: merge-pr.sh <PR> [--as-maintainer --sha <40-hex head> [--entry]]
 # The only merge entry. It always runs from a verified export of origin/main (trusted-run.sh; an inherited TRUSTED_DIR is only reused
 # when it is the export of the current origin/main, this script lives in it and its manifest checks out) and asks
 # merge-gate.mjs (default mode) from that export before merging. Ordinary module, fix and report PRs
@@ -17,7 +17,8 @@
 # unfinished post-merge check from the target saved in the state file (postMerge=pending), so the warning and the notice are not lost.
 # Exit 0 merged and read back (an approval-record follow-up has landed too). 1 refused or not verifiable.
 # 2 usage. 3 the reviewed commit changed or the PR is behind; sync first. 5 waiting (checks, review,
-# approval record, lock or board); rerun later, not a failure. 6 the maintainer must merge.
+# approval record, lock, board, or a veto that could not be read); rerun later, not a failure. 6 the maintainer must merge
+# (reason vetoed: a fix/foundation-<n> PR the maintainer stopped with approvals.mjs override; see veto_check).
 # The last line of stdout is one JSON object: {"result","pr","head","target","classId","reason","mergeSha","integration","next"}
 # MERGE_PR_RESULT_FILE (optional): the last JSON line is also appended to that file (approvals.mjs decide hands its terminal to this script,
 # so it cannot read stdout). It is only a copy of the result and changes no decision; the terminal check for --as-maintainer stays as it is.
@@ -25,6 +26,10 @@
 # MERGE_PR_READBACK_SECONDS (default 10, between the three read-backs after the merge request), and MERGE_PR_TEST_TERMINAL=yes
 # (treat stdin and stdout as a terminal for --as-maintainer: that check only keeps an AI session from calling the mode by
 # mistake; it is a convention, not a security boundary).
+# --entry (with --as-maintainer): the high-tier maintainer entry (trust-entry.sh maintainer-merge, authorization A14) runs this with the
+# maintainer's token and no terminal. It is accepted only inside that entry (CEZAR_TRUST_INSIDE and CEZAR_TRUST_MAINTAINER=1, set by it) and
+# only replaces the terminal check: every gate, lock and pin stays. A missing approval record is then issued the same way as on the gate path,
+# and the record PR is merged in the same mode. Anyone else passing --entry without the maintainer's token is refused by GitHub.
 set -euo pipefail
 export LC_ALL=C.UTF-8 LANG=C.UTF-8
 [[ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" == true && -z "$(git rev-parse --show-prefix 2>/dev/null)" ]] ||
@@ -33,7 +38,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # A Windows jq ends its lines with CR; strip it here, in bash, without another process.
 jq() { local out rc=0; out=$(command jq "$@") || rc=$?; printf '%s\n' "${out//$'\r'/}"; return "$rc"; }
 
-pr='' as_maintainer=false sha_arg=''
+pr='' as_maintainer=false sha_arg='' entry_mode=false
 head='' target='' class_id='' tier='' merge_method='' follow_up='' merge_sha='' integration='' next_text=''
 lock_token='' lock_base='' made_ready=false retry=false gate_json='{}' gate_rc=0
 g_decision='' g_reason='' g_handoff='' g_class='' g_tier='' g_follow='' g_method='' g_target='' g_head='' g_review='' g_cap='' g_debt='' g_link=''
@@ -61,7 +66,7 @@ finish() {
 }
 
 usage() {
-  warn 'Usage: merge-pr.sh <PR> [--as-maintainer --sha <40-hex head>]'
+  warn 'Usage: merge-pr.sh <PR> [--as-maintainer --sha <40-hex head> [--entry]]'
   if [[ $# -gt 0 ]]; then warn "$1"; fi
   exit 2
 }
@@ -166,6 +171,7 @@ while (( $# )); do
   case $arg in
     --as-maintainer) as_maintainer=true ;;
     --sha) if [[ $# -eq 0 ]]; then usage; fi; sha_arg=$1; shift ;;
+    --entry) entry_mode=true ;;
     -*) usage "Unknown option $arg" ;;
     *) if [[ -n $pr ]]; then usage 'Only one PR number.'; fi; pr=$arg ;;
   esac
@@ -173,9 +179,13 @@ done
 [[ $pr =~ ^[1-9][0-9]{0,8}$ ]] || usage 'A pull request number is required.'
 if [[ $as_maintainer == true ]]; then
   [[ $sha_arg =~ ^[0-9a-f]{40}$ ]] || usage '--as-maintainer needs --sha <the 40-hex head you reviewed>.'
-  is_terminal || usage '--as-maintainer only works in an interactive terminal.'
-elif [[ -n $sha_arg ]]; then
-  usage '--sha only goes with --as-maintainer.'
+  if [[ $entry_mode == true ]]; then
+    [[ -n ${CEZAR_TRUST_INSIDE:-} && ${CEZAR_TRUST_MAINTAINER:-} == 1 ]] || usage '--entry only works inside the maintainer entry (trust-entry.sh maintainer-merge).'
+  else
+    is_terminal || usage '--as-maintainer only works in an interactive terminal.'
+  fi
+elif [[ -n $sha_arg || $entry_mode == true ]]; then
+  usage '--sha and --entry only go with --as-maintainer.'
 fi
 state_path="$state_dir/$pr.json"
 holder=${MERGE_HOLDER:-"$(git config user.name 2>/dev/null || printf merge)-$$"}
@@ -272,8 +282,67 @@ notify() {   # notify <事件名> <一行文字>
     printf '%s\n' "$text" | bash "$HOME/cezar-bin/notify.sh" "${project:-project}" "$event" >/dev/null 2>&1 || return 1
   else
     printf '%s\n' "$text" >&2
-    mkdir -p local/batch && printf '%s\n' "$text" >> local/batch/merge-log.md || return 1
+    # 记在主目录（第一个工作树）里：本地版在池位里合并，写进池位的话回收时就归档走了
+    local root
+    root=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p') || root=''
+    [[ -n $root ]] || root=.
+    mkdir -p "$root/local/batch" && printf '%s\n' "$text" >> "$root/local/batch/merge-log.md" || return 1
   fi
+}
+
+# 可信入口（云端版服务器，手册 D3 第 1 步"可信入口怎么装"）：判定允许、门禁路径正要合并时，装了入口、入口给这个仓库存了机器账号令牌，
+# 就把这个 PR 整个交给入口：它在自己的副本里停在 origin/main，照常重新判定一次再合并。机器账号在越过名单里（守卫为红的修订、进 main 的
+# 批准记录、极简档的板块、发布都要它），agent 的开发令牌做不了。审查、检查这些前置留在这边做完；已经在入口里（CEZAR_TRUST_INSIDE）、
+# 没装入口（本地版）不转，入口回答"没存令牌"（退出 3）就照旧自己合。
+trust_handoff() {
+  local entry=${CEZAR_TRUST_ENTRY:-/usr/local/bin/cezar-trust} user=${CEZAR_TRUST_USER:-cezar-trust} repo rc=0
+  [[ -z ${CEZAR_TRUST_INSIDE:-} && -f $entry ]] && command -v sudo >/dev/null 2>&1 || return 0
+  repo=$(timeout 20s gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null | tr -d '\r') || repo=''
+  [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || return 0
+  sudo -n -u "$user" "$entry" has "$repo" >/dev/null 2>&1 || rc=$?
+  if [[ $rc -eq 0 ]]; then exec sudo -n -u "$user" "$entry" merge "$repo" "$pr"; fi
+  if [[ $rc -ne 3 ]]; then
+    finish 1 refused trust-entry "可信入口 $entry 用不了（sudo 要密码，或入口坏了）：按手册 D3 第 1 步\"可信入口怎么装\"核对，再原样重跑。"
+  fi
+}
+
+# 叫停（手册 3.5.4"搁置后自动处理"）：分支是 fix/foundation-<序号> 的 PR，你在终端用 approvals.mjs override --child 叫停过的不合（6 vetoed）；
+# 读不出叫停状态也不合（5 veto-unreadable，稍后重跑）。用可信副本里的 approvals.mjs read-veto。判定之前查一次，拿到合并锁后、调用合并接口前再查一次
+# （override 先拿同一把锁再写叫停，所以叫停要么赶在这一次之前，要么它看到的已经是"已合并"）。locked 为 yes 时先撤回就绪、放锁。
+veto_check() {   # veto_check <locked: yes|no>
+  [[ $pr_head_ref =~ ^fix/foundation-[1-9][0-9]*$ ]] || return 0
+  local rc=0
+  timeout 120s node "$TRUSTED_DIR/.ai/bin/approvals.mjs" read-veto --pr "$pr" >/dev/null 2>&1 || rc=$?
+  [[ $rc -eq 0 ]] && return 0
+  if [[ $1 == yes ]]; then undo_ready; release_lock; fi
+  if [[ $rc -eq 10 ]]; then
+    finish 6 maintainer vetoed "你叫停了这个 PR（approvals.mjs override --child $pr）：不合并。要恢复，在你的终端运行 node .ai/bin/approvals.mjs override --child $pr --lift，再原样重跑。"
+  fi
+  finish 5 waiting veto-unreadable '读不出这个 PR 有没有被你叫停（评论或权限读不到）：这一次按叫停处理、不合并，稍后原样重跑。'
+}
+
+# 高保障档的维护者入口（手册 D3 第 1 步"可信入口"、授权清单 A14）：分支是 fix/foundation-<n> 的子任务、默认判定只因高保障档交给你（maintainer-required），
+# 装了入口、入口给这个仓库存了维护者令牌，就整个交给入口 maintainer-merge：它在自己的副本里（停在 origin/main）核对档位、改动的种类和策略表，
+# 再以维护者模式（--as-maintainer --sha <头> --entry）照常判定、合并。没存维护者令牌（退出 3）、没装入口、已经在入口里：照旧交给你。
+maintainer_handoff() {   # maintainer_handoff <原因码>
+  local entry=${CEZAR_TRUST_ENTRY:-/usr/local/bin/cezar-trust} user=${CEZAR_TRUST_USER:-cezar-trust} repo rc=0
+  [[ $1 == maintainer-required && $pr_head_ref =~ ^fix/foundation-[1-9][0-9]*$ && $head =~ ^[0-9a-f]{40}$ ]] || return 0
+  [[ -z ${CEZAR_TRUST_INSIDE:-} && -f $entry ]] && command -v sudo >/dev/null 2>&1 || return 0
+  repo=$(timeout 20s gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null | tr -d '\r') || repo=''
+  [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || return 0
+  sudo -n -u "$user" "$entry" has-maintainer "$repo" >/dev/null 2>&1 || rc=$?
+  if [[ $rc -eq 0 ]]; then exec sudo -n -u "$user" "$entry" maintainer-merge "$repo" "$pr" "$head"; fi
+  return 0
+}
+
+# 在维护者入口里（--entry）缺批准记录：照门禁路径签发（严格审查要先通过），记录 PR 也以维护者模式合进 main（approval_issue 递归时带 --entry）。
+entry_approval() {
+  [[ $g_review == pass ]] || finish 5 waiting review-pending '要先有通过的严格审查，批准记录才能签发：稍后原样重跑。'
+  record_rounds=$((record_rounds + 1))
+  if (( record_rounds > 2 )); then finish 1 refused approval-flow '批准记录签发了两轮，判定仍报缺记录：先对照 release-preview.mjs --print-approval 的输出与 main 上 .github/release-approvals.json。'; fi
+  local rc=0
+  approval_issue before || rc=$?
+  retry=true
 }
 
 # 取合并锁：退出 3 是别人拿着（5 lock-busy），其余失败都是看板读写故障（5 board-unavailable：看板故障只让合并等待，不算失败）。
@@ -380,6 +449,10 @@ approval_issue() {
   local -a args=(--pr "$pr" --print-approval --review)
   if [[ -n $merged ]]; then args+=(--merged "$merged"); fi
   node "$TRUSTED_DIR/.github/scripts/release-preview.mjs" "${args[@]}" > "$rec" 2>/dev/null || rc=$?
+  # 维护者入口里：记录只签给入口核对过的那个头（--sha）；签发时 PR 又推了新提交，就不签，回到判定重来
+  if [[ $rc -eq 0 && $entry_mode == true && "$(jq -r '.headSha // empty' < "$rec" 2>/dev/null)" != "$sha_arg" ]]; then
+    rm -f "$rec"; finish 1 refused head-changed 'PR 的头在入口核对之后变了，批准记录不签给新头：重新等检查和审查，再重跑。'
+  fi
   case $rc in
     0) ;;
     4) rm -f "$rec"; finish 1 refused approval-record-conflict "$conflict_next" ;;
@@ -413,7 +486,7 @@ approval_issue() {
     local url='' pushed=false name email
     name=$(git config user.name 2>/dev/null || printf merge-pr); email=$(git config user.email 2>/dev/null || printf 'merge-pr@localhost')
     if ( cd "$wt" &&
-         git switch -q -c "$branch" &&
+         git switch -q -C "$branch" &&
          node -e 'const fs = require("fs"); const f = ".github/release-approvals.json"; const data = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : { approvals: [] }; data.approvals.push(JSON.parse(fs.readFileSync(process.argv[1], "utf8"))); fs.writeFileSync(f, JSON.stringify(data, null, 2) + "\n")' "$rec" &&
          git add .github/release-approvals.json &&
          git -c "user.name=$name" -c "user.email=$email" commit -q -m "chore(release): 批准记录 PR #$pr" &&
@@ -435,7 +508,15 @@ approval_issue() {
   local i child
   for (( i = 0; i < 40; i++ )); do
     child=0
-    bash "$TRUSTED_DIR/.ai/bin/merge-pr.sh" "$rec_pr" >&2 || child=$?
+    if [[ $entry_mode == true ]]; then
+      # 维护者入口里：高保障档的记录 PR 默认判定交给你，这里以同一个维护者模式合它（钉住它现在的头）
+      local rec_head
+      rec_head=$(timeout 30s gh pr view "$rec_pr" --json headRefOid 2>/dev/null | jq -r '.headRefOid // empty' 2>/dev/null) || rec_head=''
+      [[ $rec_head =~ ^[0-9a-f]{40}$ ]] || finish 1 refused approval-flow "读不到批准记录 PR #$rec_pr 的头：原样重跑同一条命令。"
+      bash "$TRUSTED_DIR/.ai/bin/merge-pr.sh" "$rec_pr" --as-maintainer --sha "$rec_head" --entry >&2 || child=$?
+    else
+      bash "$TRUSTED_DIR/.ai/bin/merge-pr.sh" "$rec_pr" >&2 || child=$?
+    fi
     case $child in
       0) return 0 ;;
       5) if (( poll > 0 )); then sleep "$poll"; fi ;;
@@ -458,7 +539,8 @@ fix_title() {
   local want body item note current
   want=$(bash "$TRUSTED_DIR/.ai/bin/failure-title.sh" title-for "$pr_head_ref" 2>/dev/null) || want=''
   if [[ -n $want && $want != "$pr_title" ]]; then
-    if is_failure_title "$pr_title" && [[ ! $pr_head_ref =~ ^report/ ]]; then
+    # The foundation PR (stage-0) keeps its body: it is the handoff note pointing at docs/stage0-report.md, not a board's failure note; only the title changes.
+    if is_failure_title "$pr_title" && [[ ! $pr_head_ref =~ ^report/ && $pr_head_ref != stage-0 ]]; then
       case $pr_head_ref in
         module/*) item=${pr_head_ref#module/} ;;
         fix/*) item=${pr_head_ref#fix/}; item=${item%-*} ;;
@@ -501,6 +583,17 @@ land() {
       finish 3 sync head-changed '任务工作树里的提交或已审提交与判定的头不一致：先同步任务分支、重新等检查，再重跑。'
     fi
   fi
+  # 3a. 在可信入口里（CEZAR_TRUST_INSIDE）：改护栏文件的 PR 不经入口合并，交给你。钉在判定的目标与头上核对（入口开头那次按 PR 当时的文件
+  #   列表，拦不住之后又推上来的提交）：入口运行的就是 main 上的这些代码，main 上的它们只能由你改。进 main 的批准记录那一个文件除外。
+  if [[ -n ${CEZAR_TRUST_INSIDE:-} ]]; then
+    local changed guarded
+    changed=$(timeout 60s gh api "repos/{owner}/{repo}/compare/$target...$head" --jq 'if (.files | length) >= 300 then error("too many files") else .files[].filename end' 2>/dev/null) || {
+      release_lock; finish 6 maintainer guardrail-unverifiable '可信入口核对不了这个 PR 改了哪些文件（读不到，或超过 300 个）：交给你合并。'; }
+    guarded=$(grep -E '^(\.github/|\.ai/|\.claude/|\.codex/|\.gemini/)|^(AGENTS|CLAUDE|GEMINI)\.md$|^docs/(tier\.md|ops/authorizations\.md|review-scope\.md)$' <<< "$changed" || true)
+    if [[ -n $guarded && $guarded != .github/release-approvals.json ]]; then
+      release_lock; finish 6 maintainer guardrail-change '这个 PR 改了护栏文件（.ai/、.github/、AGENTS.md、档位、授权或审查范围）：可信入口不合，交给你合并。'
+    fi
+  fi
   # 4. 极简档目标 main：PR 分支要先合进 main 的最新头
   if [[ $via == gate && $tier == minimal && $pr_base == main ]]; then
     git fetch -q --no-tags origin main >/dev/null 2>&1 || true
@@ -529,6 +622,8 @@ land() {
       finish 1 refused "$why" '审查遗留（债务门）没过：先处理审查遗留台账。'
     fi
   fi
+  # 7a. 叫停：拿着锁、调用合并接口之前最后查一次
+  veto_check yes
   # 8. 锁还在吗（旧持有者在锁被接管后恢复，到这里停下）
   if ! node "$TRUSTED_DIR/.ai/bin/claim.mjs" check-lock --base "$lock_base" --token "$lock_token" >/dev/null 2>&1; then
     undo_ready
@@ -538,6 +633,18 @@ land() {
   # 9. 合并方式取判定值，没有时按后备表（main-lock 只允许 merge commit）
   if [[ -z $merge_method ]]; then
     if [[ $pr_base == integration || $tier == minimal ]]; then merge_method=squash; else merge_method=merge; fi
+  fi
+  # 9a. 维护者入口里（--entry）：目标分支只能是这一种 PR 该去的（子任务进 integration，批准记录进 main），并在合并请求之前再读一次 PR，
+  #   目标或头变了就不发（开发令牌能改 PR 的目标分支，合并接口只钉头）。这之后到合并请求之间还剩一次 ls-remote 的时间，合后再核对一次。
+  if [[ $entry_mode == true ]]; then
+    local want_base=''
+    case $pr_head_ref in fix/foundation-*) want_base=integration ;; approval/pr-*) want_base=main ;; esac
+    if [[ -z $want_base || $pr_base != "$want_base" ]]; then
+      undo_ready; release_lock; finish 6 maintainer entry-scope "维护者入口只把子任务合进 integration、把批准记录合进 main：这个 PR（$pr_head_ref → $pr_base）交给你。"
+    fi
+    if ! read_pr || [[ $pr_state != OPEN || $pr_head != "$head" || $pr_base != "$base_before" ]]; then
+      undo_ready; release_lock; retry=true; return 0
+    fi
   fi
   # 10. 最后一次读目标并核对：目标必须还是判定时钉住的那个提交，否则不发合并请求，撤回就绪、解锁、回到判定重来。
   #   GitHub 的合并接口（PUT pulls/<n>/merge）只认 PR 头（sha=），没有"目标分支必须还在这个提交"的参数，合并请求本身约束不了目标。
@@ -568,6 +675,10 @@ land() {
   if [[ $pr_head != "$head" ]]; then
     finish 1 refused merge-unconfirmed 'PR 已合并，但合并时的头与判定的头不一致：先核对 PR 页面。'
   fi
+  if [[ $pr_base != "$base_before" ]]; then
+    notify blocked "PR #$pr 已合并，但合进的是 $pr_base，不是判定时的 $base_before（合并前目标分支被改了）：马上核对，必要时在 GitHub 上回滚。" || true
+    finish 1 refused merge-unconfirmed "PR 已合并，但合进的是 $pr_base，不是判定时的 $base_before：先核对，必要时回滚。"
+  fi
   merge_sha=$pr_merge_oid
   made_ready=false
   state_set phase '"merged"' mergeSha "\"$merge_sha\""
@@ -589,6 +700,7 @@ ordinary_path() {
     finish 1 refused needs-task-worktree "普通板块、返修和报告 PR 要在它自己的任务工作树里合并：cd 到 $pr_head_ref 的工作树（CEZ_BASE、CEZ_BRANCH 取自 local/env.sh），再运行 bash .ai/bin/merge-pr.sh $pr。"
   fi
   take_lock "$pr_base" "$head"
+  veto_check yes
   if [[ $pr_head_ref =~ ^report/[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
     state_new gate merging
     state_set classId '"report"'
@@ -659,14 +771,17 @@ maintainer_gate() {
     allow)
       [[ $head == "$sha_arg" ]] || finish 1 refused gate-output 'merge-gate.mjs 返回的头不等于 --sha。' ;;
     wait)
-      if [[ $why == review-pending ]]; then start_review; fi
+      # 维护者入口里不启动审查：审查进程会带着维护者令牌读 agent 写的改动。审查由子任务图自己的审查节点做，这里只等。
+      if [[ $why == review-pending && $entry_mode != true ]]; then start_review; fi
       finish 5 waiting "$why" '等检查出结果，再原样重跑同一条命令。' ;;
     *)
       case $why in
         target-changed) retry=true ;;
         head-changed) finish 1 refused head-changed 'PR 的头在你看过之后变了：重新看一遍改动，再用新的头运行' ;;
         maintainer-config-mixed) finish 1 refused maintainer-config-mixed '这个 PR 同时改了档位或授权文件和别的文件：拆成只改配置文件的 PR' ;;
-        approval-record-missing) finish 1 refused approval-record-missing "高保障档的地基修订要你先生成批准记录：node .github/scripts/release-preview.mjs --pr $pr --print-approval --review，把记录追加进 main 的 .github/release-approvals.json（附录 B.5），再重跑" ;;
+        approval-record-missing)
+          if [[ $entry_mode == true ]]; then entry_approval; return 0; fi
+          finish 1 refused approval-record-missing "高保障档的地基修订要你先生成批准记录：node .github/scripts/release-preview.mjs --pr $pr --print-approval --review，把记录追加进 main 的 .github/release-approvals.json（附录 B.5），再重跑" ;;
         approval-record-conflict) finish 1 refused approval-record-conflict "$conflict_next" ;;
         *) finish 1 refused "$why" "判定没通过：$why。这条路径一项不少地核对审查、证据、债务门和迁移安全性（只有'超预授权上限'不比），先按原因修" ;;
       esac ;;
@@ -700,6 +815,8 @@ evaluate() {
   fi
   # 5
   [[ $pr_state == OPEN ]] || finish 1 refused closed 'PR 已关闭、没有合并。'
+  # 5a. 叫停（判定、审查、签批准记录之前先查一次）
+  veto_check no
   # 6
   node "$TRUSTED_DIR/.github/scripts/merge-gate.mjs" --self-check >/dev/null 2>&1 ||
     finish 1 refused trusted-copy '可信副本自检没通过（main 上缺依赖文件，例如 .ai/bin/debt.mjs）：先让缺的文件合进 main，再重跑。'
@@ -720,6 +837,7 @@ evaluate() {
       land maintainer
       return 0
     elif [[ $handoff == maintainer ]]; then
+      maintainer_handoff "$why"
       finish 6 maintainer "$why" "$(maintainer_next "$why")"
     fi
     finish 1 refused not-maintainer-item '维护者模式只用于默认判定交给你的项（改档位或授权文件、高保障档里守卫为红的类别与豁免文件、超预授权的发布）；这个 PR 不是，报告 PR 也不例外。'
@@ -754,6 +872,7 @@ evaluate() {
   # 13
   if [[ $decision == allow ]]; then
     review_gate_module
+    trust_handoff
     land gate
     return 0
   fi

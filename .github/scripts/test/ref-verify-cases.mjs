@@ -82,7 +82,7 @@ const TREE = "local/ref/payments/tree";
 const PLAN = "local/ref/payments/ref-plan.json";
 
 function sh(cwd, ...args) {
-  return execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { encoding: "utf8" });
+  return execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { encoding: "utf8", windowsHide: true });
 }
 
 // 在树里改文件，取暂存区的 diff 作补丁，再还原。
@@ -565,13 +565,13 @@ describe("命令行", () => {
     writeFileSync(join(w.root, "e2e/support/required-tests.json"), JSON.stringify({ version: 1, cases: [{ id: "foundation:h", module: "foundation", contracts: [] }] }));
     let out = "";
     try {
-      execFileSync(process.execPath, [script, "run", "--tree", ".", "--plan", PLAN], { cwd: w.root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      execFileSync(process.execPath, [script, "run", "--tree", ".", "--plan", PLAN], { cwd: w.root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     } catch (e) {
       assert.equal(e.status, 2);
       out = String(e.stdout);
     }
     assert.match(out, /REF-VERIFY setup/);
-    const s = execFileSync(process.execPath, [script, "suggest"], { cwd: w.root, encoding: "utf8" });
+    const s = execFileSync(process.execPath, [script, "suggest"], { cwd: w.root, encoding: "utf8", windowsHide: true });
     assert.equal(s.trim(), "SUGGEST none");
   });
 });

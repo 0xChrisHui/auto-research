@@ -45,7 +45,7 @@ const APPROVALS_FILE = ".github/release-approvals.json";
 const short = (sha) => sha.slice(0, 7);
 
 export function localGit(...args) {
-  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 32 * 1024 ** 2, timeout: 60000, stdio: ["ignore", "pipe", "pipe"] });
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 32 * 1024 ** 2, timeout: 60000, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 }
 
 // 写进 $GITHUB_OUTPUT 的摘要：先删控制字符（含换行、回车），再只留 [A-Za-z0-9:/#._=+ -]，截到 140 字。
@@ -628,7 +628,7 @@ function runLocalMode(args, env) {
   const io = { git: localGit };
   try {
     if (!env.GITHUB_REPOSITORY) {
-      env.GITHUB_REPOSITORY = execFileSync("gh", ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"], { encoding: "utf8", timeout: 30000 }).trim();
+      env.GITHUB_REPOSITORY = execFileSync("gh", ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"], { encoding: "utf8", timeout: 30000, windowsHide: true }).trim();
     }
     const pr = githubIo.api("pulls/" + number);
     const sameRepo = pr.head?.repo?.full_name === env.GITHUB_REPOSITORY;

@@ -21,7 +21,7 @@ const posix = (path) => path.replaceAll("\\", "/");
 const PR = 7;
 
 function probeBash() {
-  const probe = spawnSync("bash", ["-c", 'for c in git node jq timeout; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8" });
+  const probe = spawnSync("bash", ["-c", 'for c in git node jq timeout; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8", windowsHide: true });
   if (probe.error) return "找不到 bash（" + probe.error.code + "），automerge.sh 的用例没有运行";
   if (probe.status !== 0 || probe.stdout.trim() !== "ok") return "bash 缺少需要的命令（" + (probe.stdout || probe.stderr).trim() + "），automerge.sh 的用例没有运行";
   return false;
@@ -108,7 +108,7 @@ process.exit(Number(readFileSync(process.env.STATE + "/lock", "utf8").trim()));
 const dirs = [];
 after(() => dirs.forEach(removeFixtureDir));
 
-const git = (dir, ...args) => execFileSync("git", ["-C", dir, "-c", "core.autocrlf=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const git = (dir, ...args) => execFileSync("git", ["-C", dir, "-c", "core.autocrlf=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 
 // 原型世界只造一次（第一个用例用到时），之后每个用例复制它：种子仓库造全部提交，origin 是它的裸克隆，work 是 origin 的克隆。
 let proto;
@@ -210,7 +210,7 @@ function world(name, { draft = true, policy = "CLEAN", put = "ok" } = {}) {
       const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
       env[pathKey] = bin + delimiter + (env[pathKey] ?? "");
       Object.assign(env, { CEZ_BASE: "integration", CEZ_BRANCH: "module/shop", STATE: posix(state), ORIGIN: posix(origin), GIT_TERMINAL_PROMPT: "0" }, extra);
-      const result = spawnSync("bash", [posix(script), String(PR)], { cwd: work, env, encoding: "utf8", timeout: 180000 });
+      const result = spawnSync("bash", [posix(script), String(PR)], { cwd: work, env, encoding: "utf8", timeout: 180000, windowsHide: true });
       return { code: result.status, out: result.stdout, err: result.stderr };
     },
   };
@@ -441,7 +441,7 @@ describe("automerge.sh：落后改用 Git 祖先关系判断", { skip: skipReaso
     const w = world("am-trust-move");
     w.set("review", "3");
     assert.equal(w.run().code, 5);
-    const moved = execFileSync("git", ["-C", w.origin, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit-tree", "-p", w.mainSha, "-m", "main moves", git(w.origin, "rev-parse", w.mainSha + "^{tree}").trim()], { encoding: "utf8" }).trim();
+    const moved = execFileSync("git", ["-C", w.origin, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit-tree", "-p", w.mainSha, "-m", "main moves", git(w.origin, "rev-parse", w.mainSha + "^{tree}").trim()], { encoding: "utf8", windowsHide: true }).trim();
     git(w.origin, "update-ref", "refs/heads/main", moved);
     assert.equal(w.run().code, 5);
     const pinned = verifyLog(w).map((entry) => entry.pinned);

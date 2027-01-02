@@ -87,7 +87,7 @@ function world({ main = null, integration = null, remote = true, delivered = tru
 // 子进程运行真实入口：node guard.mjs <base> <head> <目标分支> <头分支>。目标为 main 时 base 取 M，目标为 integration 时取 I。
 function guard(w, target) {
   const base = target === "main" ? w.M : w.I;
-  const result = spawnSync(process.execPath, [guardPath, base, w.H, target, w.headBranch], { cwd: w.repo.dir, encoding: "utf8", env, timeout: 60000 });
+  const result = spawnSync(process.execPath, [guardPath, base, w.H, target, w.headBranch], { cwd: w.repo.dir, encoding: "utf8", env, timeout: 60000, windowsHide: true });
   if (result.error) throw result.error;
   return { code: result.status, stderr: result.stderr.trim() };
 }

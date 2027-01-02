@@ -11,7 +11,7 @@ import { makeFixtureDir, removeFixtureDir } from "./helpers/fixture-root.mjs";
 import { HEADER, makeWaiversWorld, waiverRow, waiverText } from "./helpers/m6a-waivers-fixture.mjs";
 
 const SHA = "a".repeat(40);
-const gitIn = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const gitIn = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
 
 const SCRIPT = new URL("../../../.ai/bin/waivers-check.mjs", import.meta.url);
 
@@ -96,7 +96,7 @@ describe("夹具仓库上的三种情形", () => {
     assert.equal(result.code, 0);
     assert.match(result.out, /没有豁免文件/);
     assert.deepEqual(assertNoOpenWaivers({ root: w.repo }), { ok: true });
-    assert.equal(readWaivers("origin/main", { git: (...args) => execFileSync("git", ["-C", w.repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }), null);
+    assert.equal(readWaivers("origin/main", { git: (...args) => execFileSync("git", ["-C", w.repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }) }), null);
   });
 
   test("WV-4 origin/main 读不到（远端没有 main）：退出 2、函数抛错", () => {
@@ -207,7 +207,7 @@ describe("E3 例外绑定试点范围", () => {
 
   test("WV-6b 真正起进程：入口判断包住，退出码与输出同上", () => {
     const w = world("open");
-    const call = (...args) => spawnSync("node", [SCRIPT.pathname.replace(/^\/([A-Za-z]:)/, "$1"), "--gate", "f1", ...args], { cwd: w.repo, encoding: "utf8" });
+    const call = (...args) => spawnSync("node", [SCRIPT.pathname.replace(/^\/([A-Za-z]:)/, "$1"), "--gate", "f1", ...args], { cwd: w.repo, encoding: "utf8", windowsHide: true });
     const pilot = call("--batch", "e3pilot", "--only", "shop");
     assert.equal(pilot.status, 0);
     assert.match(pilot.stdout, /E3 批次不受豁免停派限制/);

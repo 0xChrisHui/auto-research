@@ -36,7 +36,7 @@ function fixture(name, items, { modules = MODULES, schema = 2 } = {}) {
 }
 
 function run(dir, ...args) {
-  const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: "utf8", windowsHide: true });
   assert.equal(r.error, undefined);
   return { code: r.status, out: r.stdout, err: r.stderr, all: r.stdout + r.stderr, lines: r.stdout.split("\n") };
 }

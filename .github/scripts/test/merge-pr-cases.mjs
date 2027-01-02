@@ -13,6 +13,9 @@ import { createRepo } from "./helpers/fake-repo.mjs";
 import { removeFixtureDir } from "./helpers/fixture-root.mjs";
 import { bashReason, cleanupWorlds, git, posix, record, world } from "./helpers/m6a-merge-world.mjs";
 
+// 下面逐字取图里命令的用例只在云端版有意义：切到本地版时这两张图已删。
+const CLOUD_GRAPHS = ["module-delivery.yaml", "final-report.yaml"].every((name) => existsSync(new URL("../../../.ai/cezar/workflows/" + name, import.meta.url)));
+
 const skip = bashReason();
 if (skip) console.log("# 跳过 merge-pr-cases：" + skip);
 const extraDirs = [];
@@ -36,7 +39,7 @@ function exportRealCopy(name, { omit = [] } = {}) {
   const repo = createRepo(name);
   extraDirs.push(repo.dir);
   const mainSha = repo.commit(files, "real template scripts", "main");
-  const runGit = (args) => execFileSync("git", ["-C", repo.dir, ...args], { encoding: "utf8", maxBuffer: 64 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"] });
+  const runGit = (args) => execFileSync("git", ["-C", repo.dir, ...args], { encoding: "utf8", maxBuffer: 64 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   return { repo, mainSha, copy: ensureTrustedCopy({ git: runGit, base: join(repo.dir, ".git", "review-trusted"), mainSha }) };
 }
 
@@ -63,6 +66,252 @@ const field = (line, key) => new RegExp("(?:-f|--field) " + key + "=(.+?)(?= (?:
 const noAs = (w) => w.gateLog().every((argv) => !argv.includes("--as"));
 const index = (list, prefix) => list.findIndex((line) => line.startsWith(prefix));
 const SHOP_TITLE = "[未通过] shop";
+
+describe("merge-pr.sh：门禁路径正要合并时交给可信入口；入口里不合改护栏的 PR", { skip }, () => {
+  // 假的可信入口和 sudo（放进夹具自己的 bin，PATH 里它在最前面；不另改 PATH：Windows 上环境变量名不分大小写，另写一个 PATH 会和 Path 打架）。
+  // sudo 把调用记进 $MP_STATE/sudo.log；has 按 FAKE_TRUST_HAS 退出，merge 打印一行结果 JSON
+  function withEntry(w) {
+    const stateDir = w.env().MP_STATE;
+    const entry = join(stateDir, "cezar-trust");
+    writeFileSync(entry, "#!/usr/bin/env bash\n");
+    const bin = join(dirname(stateDir), "bin");
+    writeFileSync(join(bin, "sudo"), '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$MP_STATE/sudo.log"\ncase "$5" in\n  has) exit "${FAKE_TRUST_HAS:-0}" ;;\n  merge) printf \'{"result":"merged","pr":%s,"reason":"via-entry"}\\n\' "$7"; exit 0 ;;\nesac\nexit 2\n');
+    execFileSync("chmod", ["+x", join(bin, "sudo")], { windowsHide: true });
+    return entry;
+  }
+  const sudoLog = (w) => { const file = join(w.env().MP_STATE, "sudo.log"); return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : []; };
+
+  test("MP-T1 门禁允许（foundation-repair，守卫为红的修订也要机器账号越过）：正要合并时整个交给入口（sudo -n -u cezar-trust <入口> merge o/r <PR>），透传它的结果，自己不发合并请求", () => {
+    const w = world("mp-t1");
+    w.addPr(12, { head: "fix/foundation-2", title: "[未通过] foundation" });
+    w.gate("default", { decision: "allow", classId: "foundation-repair", mergeMethod: "merge" }, { pr: 12 });
+    const entry = withEntry(w);
+    const got = w.run([12], { cwd: "home", env: { CEZAR_TRUST_ENTRY: posix(entry) } });
+    assert.equal(got.code, 0, JSON.stringify(got.json) + " " + got.err);
+    assert.deepEqual([got.json.result, got.json.reason], ["merged", "via-entry"]);
+    assert.deepEqual(sudoLog(w), ["-n -u cezar-trust " + posix(entry) + " has o/r", "-n -u cezar-trust " + posix(entry) + " merge o/r 12"]);
+    assert.deepEqual(w.puts(), [], "没有用自己的登录发合并请求");
+  });
+
+  test("MP-T2 入口没存令牌（退出 3）：照旧自己合；入口坏了（退出 1）：停下说清楚，不合；等待中（审查、检查）的不转", () => {
+    const none = world("mp-t2a");
+    none.addPr(12, { head: "fix/foundation-2", title: "[未通过] foundation" });
+    none.gate("default", { decision: "allow", classId: "foundation-repair", mergeMethod: "merge" }, { pr: 12 });
+    const entry = withEntry(none);
+    const merged = none.run([12], { cwd: "home", env: { CEZAR_TRUST_ENTRY: posix(entry), FAKE_TRUST_HAS: "3" } });
+    assert.equal(merged.code, 0, merged.err);
+    assert.deepEqual(puts(none), ["12"]);
+    assert.ok(sudoLog(none).some((line) => line.endsWith(" has o/r")), "问过入口");
+    const broken = world("mp-t2b");
+    broken.addPr(12, { head: "fix/foundation-2", title: "[未通过] foundation" });
+    broken.gate("default", { decision: "allow", classId: "foundation-repair", mergeMethod: "merge" }, { pr: 12 });
+    const got = broken.run([12], { cwd: "home", env: { CEZAR_TRUST_ENTRY: posix(withEntry(broken)), FAKE_TRUST_HAS: "1" } });
+    assert.deepEqual([got.code, got.json.reason], [1, "trust-entry"]);
+    assert.deepEqual(broken.puts(), []);
+    const waiting = world("mp-t2c");
+    waiting.addPr(12, { head: "fix/foundation-2", title: "[未通过] foundation" });
+    waiting.gate("default", { decision: "wait", reason: "checks-pending", classId: "foundation-repair" }, { pr: 12 });
+    waiting.run([12], { cwd: "home", env: { CEZAR_TRUST_ENTRY: posix(withEntry(waiting)) } });
+    assert.deepEqual(sudoLog(waiting), [], "还在等的不转");
+  });
+
+  test("MP-T3 在入口里（CEZAR_TRUST_INSIDE）：不再转回入口；PR 改了护栏文件（.ai/…）退出 6 交给你，不发合并请求；只改批准记录那一个文件的照常合", () => {
+    const guard = world("mp-t3a");
+    guard.edit("fix/foundation-2", { ".ai/bin/evil.sh": "echo evil\n" }, "touch a guardrail");
+    guard.addPr(12, { head: "fix/foundation-2", title: "[未通过] foundation" });
+    guard.gate("default", { decision: "allow", classId: "foundation-repair", mergeMethod: "merge" }, { pr: 12 });
+    const refused = guard.run([12], { cwd: "home", env: { CEZAR_TRUST_ENTRY: posix(withEntry(guard)), CEZAR_TRUST_INSIDE: "1" } });
+    assert.deepEqual([refused.code, refused.json.result, refused.json.reason], [6, "maintainer", "guardrail-change"], refused.err);
+    assert.deepEqual(guard.puts(), []);
+    assert.deepEqual(sudoLog(guard), [], "入口里不再转回入口");
+    const fine = world("mp-t3b");
+    fine.edit("fix/foundation-2", { "src/lib/shared.ts": "export const x = 1;\n" }, "foundation repair");
+    fine.addPr(12, { head: "fix/foundation-2", title: "[未通过] foundation" });
+    fine.gate("default", { decision: "allow", classId: "foundation-repair", mergeMethod: "merge" }, { pr: 12 });
+    const ok = fine.run([12], { cwd: "home", env: { CEZAR_TRUST_INSIDE: "1" } });
+    assert.equal(ok.code, 0, ok.err);
+    assert.deepEqual(puts(fine), ["12"]);
+  });
+});
+
+describe("merge-pr.sh：高保障档的维护者入口（trust-entry.sh maintainer-merge，授权清单 A14）", { skip }, () => {
+  // 假的入口和 sudo：has-maintainer 按 FAKE_TRUST_MAINTAINER 退出，maintainer-merge 打印一行结果 JSON；调用记进 sudo.log
+  function withEntry(w) {
+    const stateDir = w.env().MP_STATE;
+    const entry = join(stateDir, "cezar-trust");
+    writeFileSync(entry, "#!/usr/bin/env bash\n");
+    const bin = join(dirname(stateDir), "bin");
+    writeFileSync(join(bin, "sudo"), '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$MP_STATE/sudo.log"\ncase "$5" in\n  has|has-maintainer) exit "${FAKE_TRUST_MAINTAINER:-0}" ;;\n  maintainer-merge) printf \'{"result":"merged","pr":%s,"reason":"via-maintainer-entry"}\\n\' "$7"; exit 0 ;;\nesac\nexit 2\n');
+    execFileSync("chmod", ["+x", join(bin, "sudo")], { windowsHide: true });
+    return entry;
+  }
+  const sudoLog = (w) => { const file = join(w.env().MP_STATE, "sudo.log"); return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : []; };
+  const INSIDE = { CEZAR_TRUST_INSIDE: "1", CEZAR_TRUST_MAINTAINER: "1" };
+
+  test("MP-E1 子任务（fix/foundation-<n>）默认判定只因高保障档交给你、入口存了维护者令牌：整个交给 maintainer-merge <仓库> <PR> <头>，透传结果，自己不发合并请求", () => {
+    const w = world("mp-e1", { tier: "high" });
+    w.addPr(12, { head: "fix/foundation-2", title: "[未通过] foundation" });
+    w.gate("default", { decision: "deny", reason: "maintainer-required", classId: "foundation-repair", tier: "high", handoff: "maintainer" }, { pr: 12 });
+    const entry = withEntry(w);
+    const got = w.run([12], { cwd: "home", env: { CEZAR_TRUST_ENTRY: posix(entry) } });
+    assert.equal(got.code, 0, got.err);
+    assert.deepEqual([got.json.result, got.json.reason], ["merged", "via-maintainer-entry"]);
+    assert.deepEqual(sudoLog(w), ["-n -u cezar-trust " + posix(entry) + " has-maintainer o/r", "-n -u cezar-trust " + posix(entry) + " maintainer-merge o/r 12 " + w.pr(12).headRefOid]);
+    assert.deepEqual(w.puts(), []);
+  });
+
+  test("MP-E2 不交给维护者入口：没存维护者令牌（退出 3）、分支不是子任务、原因不是 maintainer-required、已经在入口里：照旧退出 6 交给你", () => {
+    const cases = [
+      ["mp-e2a", "fix/foundation-2", "maintainer-required", { FAKE_TRUST_MAINTAINER: "3" }, 1],
+      ["mp-e2b", "fix/shop-3", "maintainer-required", {}, 0],
+      ["mp-e2c", "fix/foundation-2", "migration-cap", {}, 0],
+      ["mp-e2d", "fix/foundation-2", "maintainer-required", { CEZAR_TRUST_INSIDE: "1" }, 0],
+    ];
+    for (const [name, head, reason, env, asked] of cases) {
+      const w = world(name, { tier: "high" });
+      w.addPr(12, { head, title: "[未通过] x" });
+      w.gate("default", { decision: "deny", reason, classId: "foundation-repair", tier: "high", handoff: "maintainer" }, { pr: 12 });
+      const got = w.run([12], { cwd: "home", env: { CEZAR_TRUST_ENTRY: posix(withEntry(w)), ...env } });
+      assert.deepEqual([got.code, got.json.result, got.json.reason], [6, "maintainer", reason], name + " " + got.err);
+      assert.equal(sudoLog(w).filter((line) => line.includes("maintainer-merge")).length, 0, name);
+      assert.equal(sudoLog(w).length, asked, name);
+    }
+  });
+
+  test("MP-E3 --entry：不在维护者入口里（缺 CEZAR_TRUST_INSIDE、CEZAR_TRUST_MAINTAINER）或不带 --as-maintainer 退出 2；在入口里不要终端，维护者判定照常（钉 --sha），合并", () => {
+    const w = world("mp-e3", { tier: "high" });
+    w.addPr(12, { head: "fix/foundation-2" });
+    const head = w.pr(12).headRefOid;
+    w.gate("default", { decision: "deny", reason: "maintainer-required", classId: "foundation-repair", tier: "high", handoff: "maintainer" }, { pr: 12 });
+    w.gate("maintainer", { decision: "allow", classId: "foundation-repair", mergeMethod: "merge" }, { pr: 12 });
+    assert.equal(w.run([12, "--as-maintainer", "--sha", head, "--entry"], { cwd: "home" }).code, 2);
+    assert.equal(w.run([12, "--as-maintainer", "--sha", head, "--entry"], { cwd: "home", env: { CEZAR_TRUST_INSIDE: "1" } }).code, 2);
+    assert.equal(w.run([12, "--entry"], { cwd: "home", env: INSIDE }).code, 2);
+    assert.deepEqual(w.puts(), []);
+    const got = w.run([12, "--as-maintainer", "--sha", head, "--entry"], { cwd: "home", env: INSIDE });
+    assert.equal(got.code, 0, got.err);
+    assert.deepEqual(puts(w), ["12"]);
+    assert.ok(w.gateLog().some((argv) => argv.includes("--as") && argv.includes("--expect-head") && argv[argv.indexOf("--expect-head") + 1] === head));
+  });
+
+  test("MP-E4 入口里缺批准记录（审查已过）：照门禁路径签发，记录 PR 也以维护者模式（--as-maintainer --sha <记录头> --entry）合进 main，再合原 PR；审查没过就等", () => {
+    const w = world("mp-e4", { tier: "high" });
+    w.addPr(20, { head: "fix/foundation-2", draft: true, title: "[未通过] foundation" });
+    const head = w.pr(20).headRefOid;
+    w.gate("default", { decision: "deny", reason: "maintainer-required", classId: "foundation-repair", tier: "high", handoff: "maintainer" }, { pr: 20 });
+    w.gate("maintainer", { decision: "deny", reason: "approval-record-missing", classId: "foundation-repair", checks: { review: "pass" } }, { pr: 20, k: 1 });
+    w.gate("maintainer", { decision: "allow", classId: "foundation-repair", mergeMethod: "merge" }, { pr: 20, k: 2 });
+    w.gate("default", { decision: "deny", reason: "maintainer-required", classId: "approval-record", tier: "high", handoff: "maintainer" }, { pr: 100 });
+    w.gate("maintainer", { decision: "allow", classId: "approval-record", mergeMethod: "merge" }, { pr: 100 });
+    w.previewDefault({ rc: 0, record: record(20, { target: w.tip("integration"), head }) });
+    // 递归合记录 PR、再合原 PR，一次运行里有三四次可信副本引导：机器忙时比默认的 4 分钟长
+    const got = w.run([20, "--as-maintainer", "--sha", head, "--entry"], { cwd: "home", env: INSIDE, timeout: 900000 });
+    assert.equal(got.code, 0, got.err);
+    assert.deepEqual(puts(w), ["100", "20"]);
+    assert.equal(w.pr(100).headRefName, "approval/pr-20");
+    const recordCall = w.gateLog().find((argv) => argv.includes("--as") && argv[argv.indexOf("--pr") + 1] === "100");
+    assert.ok(recordCall, "记录 PR 走了维护者判定");
+    assert.equal(recordCall[recordCall.indexOf("--expect-head") + 1], w.pr(100).headRefOid);
+    const pending = world("mp-e4b", { tier: "high" });
+    pending.addPr(20, { head: "fix/foundation-2" });
+    pending.gate("default", { decision: "deny", reason: "maintainer-required", classId: "foundation-repair", tier: "high", handoff: "maintainer" }, { pr: 20 });
+    // 真实的判定在审查没过时先报 wait review-pending（不到批准记录那一步）：入口里只等，不启动审查（审查进程会带着维护者令牌）
+    pending.gate("maintainer", { decision: "wait", reason: "review-pending", classId: "foundation-repair" }, { pr: 20 });
+    const waiting = pending.run([20, "--as-maintainer", "--sha", pending.pr(20).headRefOid, "--entry"], { cwd: "home", env: INSIDE });
+    assert.deepEqual([waiting.code, waiting.json.reason], [5, "review-pending"], waiting.err);
+    assert.equal(pending.log("rp.log").length, 0, "审查没过不签发");
+    assert.deepEqual(pending.log("review-run.log"), [], "入口里不启动审查");
+  });
+
+  test("MP-E5 入口里签批准记录：记录绑的头不是入口核对过的那个（--sha）就不签、不开记录 PR，退出 1 head-changed", () => {
+    const w = world("mp-e5", { tier: "high" });
+    w.addPr(20, { head: "fix/foundation-2", title: "[未通过] foundation" });
+    const head = w.pr(20).headRefOid;
+    w.gate("default", { decision: "deny", reason: "maintainer-required", classId: "foundation-repair", tier: "high", handoff: "maintainer" }, { pr: 20 });
+    w.gate("maintainer", { decision: "deny", reason: "approval-record-missing", classId: "foundation-repair", checks: { review: "pass" } }, { pr: 20 });
+    w.previewDefault({ rc: 0, record: record(20, { target: w.tip("integration"), head: sha("7") }) });
+    const got = w.run([20, "--as-maintainer", "--sha", head, "--entry"], { cwd: "home", env: INSIDE });
+    assert.deepEqual([got.code, got.json.reason], [1, "head-changed"], got.err);
+    assert.ok(!w.calls().some((line) => line.startsWith("pr create")), "没有开记录 PR");
+    assert.deepEqual(w.puts(), []);
+  });
+
+  test("MP-E6 入口里目标分支不对（子任务不进 integration）：不发合并请求，退出 6 entry-scope 交给你", () => {
+    const w = world("mp-e6", { tier: "high" });
+    w.addPr(12, { head: "fix/foundation-2", base: "main" });
+    const head = w.pr(12).headRefOid;
+    w.gate("default", { decision: "deny", reason: "maintainer-required", classId: "foundation-repair", tier: "high", handoff: "maintainer" }, { pr: 12 });
+    w.gate("maintainer", { decision: "allow", classId: "foundation-repair", mergeMethod: "merge" }, { pr: 12 });
+    const got = w.run([12, "--as-maintainer", "--sha", head, "--entry"], { cwd: "home", env: INSIDE });
+    assert.deepEqual([got.code, got.json.reason], [6, "entry-scope"], got.err);
+    assert.deepEqual(w.puts(), []);
+  });
+});
+
+describe("merge-pr.sh：叫停 fix/foundation-<n> 的 PR（approvals.mjs override；手册 3.5.4）", { skip }, () => {
+  const child = (name, extra = {}) => {
+    const w = world(name);
+    w.addPr(12, { head: "fix/foundation-2", title: "[未通过] foundation", ...extra });
+    w.gate("default", { decision: "allow", classId: "foundation-repair", mergeMethod: "merge" }, { pr: 12 });
+    return w;
+  };
+
+  test("MP-V1 判定之前就叫停了：退出 6 vetoed，不判定、不取锁、不发合并请求；查的是可信副本里的 read-veto --pr 12", () => {
+    const w = child("mp-v1");
+    w.write("veto-rcs", "10");
+    const got = w.run([12], { cwd: "home" });
+    assert.deepEqual([got.code, got.json.result, got.json.reason], [6, "maintainer", "vetoed"], got.err);
+    assert.match(got.json.next, /override --child 12 --lift/);
+    assert.deepEqual(w.log("approvals.log"), ["read-veto --pr 12"]);
+    assert.deepEqual(w.gateLog(), []);
+    assert.equal(w.log("claim.log").length, 0);
+    assert.deepEqual(w.puts(), []);
+  });
+
+  test("MP-V2 判定时没叫停、拿到锁后叫停了（override 抢在合并之前）：撤回就绪、放锁，退出 6 vetoed，不发合并请求", () => {
+    const w = child("mp-v2", { draft: true });
+    w.write("veto-rcs", "0,10");
+    const got = w.run([12], { cwd: "home" });
+    assert.deepEqual([got.code, got.json.reason], [6, "vetoed"], got.err);
+    assert.deepEqual(w.log("approvals.log"), ["read-veto --pr 12", "read-veto --pr 12"]);
+    assert.deepEqual(w.puts(), []);
+    const claim = w.log("claim.log");
+    assert.ok(claim.some((line) => line.startsWith("lock-merge --base integration --pr 12")));
+    assert.ok(claim.at(-1).startsWith("unlock-merge --base integration"), claim.join(" | "));
+    assert.equal(w.pr(12).isDraft, true, "转就绪之后撤回成草稿");
+  });
+
+  test("MP-V3 读不出叫停状态（read-veto 退出 2 或崩溃退出 1）：按叫停处理、不合，退出 5 veto-unreadable（稍后重跑）", () => {
+    for (const [name, rcs] of [["mp-v3a", "2"], ["mp-v3b", "1"], ["mp-v3c", "0,2"]]) {
+      const w = child(name);
+      w.write("veto-rcs", rcs);
+      const got = w.run([12], { cwd: "home" });
+      assert.deepEqual([got.code, got.json.result, got.json.reason], [5, "waiting", "veto-unreadable"], name + " " + got.err);
+      assert.deepEqual(w.puts(), [], name);
+    }
+  });
+
+  test("MP-V4 没叫停：两次都查（开头一次、锁里一次），照常合并；别的分支（module/shop）不查", () => {
+    const w = child("mp-v4");
+    const got = w.run([12], { cwd: "home" });
+    assert.equal(got.code, 0, got.err);
+    assert.deepEqual(w.log("approvals.log"), ["read-veto --pr 12", "read-veto --pr 12"]);
+    assert.deepEqual(puts(w), ["12"]);
+    const other = world("mp-v4b");
+    other.addPr(7, { head: "module/shop", title: SHOP_TITLE });
+    other.gate("default", { decision: "deny", reason: "ordinary-path", classId: "module" }, { pr: 7 });
+    other.run([7]);
+    assert.equal(other.log("approvals.log").length, 0);
+  });
+
+  test("MP-V5 在可信入口里（CEZAR_TRUST_INSIDE）同样查：锁里叫停了就不合", () => {
+    const w = child("mp-v5");
+    w.write("veto-rcs", "0,10");
+    const got = w.run([12], { cwd: "home", env: { CEZAR_TRUST_INSIDE: "1" } });
+    assert.deepEqual([got.code, got.json.reason], [6, "vetoed"], got.err);
+    assert.deepEqual(w.puts(), []);
+  });
+});
 
 describe("merge-pr.sh：普通路径、门禁路径、等待与人工", { skip }, () => {
   test("MP-1 module/shop → integration，门禁 ordinary-path，在任务工作树里：调用可信副本里的 automerge.sh（工作树里改坏的那份没被运行），透传 0、3、5", () => {
@@ -181,7 +430,7 @@ describe("merge-pr.sh：普通路径、门禁路径、等待与人工", { skip }
     assert.equal(w.pr(16).isDraft, true);
   });
 
-  test("MP-7 origin/main 的假门禁返回 deny，工作树里改坏的那个返回 allow、工作树的 merge-pr.sh 被改成“直接合并”：图里的 merge 命令（逐字取自 module-delivery.yaml）运行时不合并，运行的是 origin/main 导出的副本；引导脚本每次用独立临时文件、用后删除，不读也不改旧的固定路径", () => {
+  test("MP-7 origin/main 的假门禁返回 deny，工作树里改坏的那个返回 allow、工作树的 merge-pr.sh 被改成“直接合并”：图里的 merge 命令（逐字取自 module-delivery.yaml）运行时不合并，运行的是 origin/main 导出的副本；引导脚本每次用独立临时文件、用后删除，不读也不改旧的固定路径", { skip: CLOUD_GRAPHS ? false : "云端版的图，本地版里没有" }, () => {
     const w = world("mp-7");
     w.addPr(17, { head: "fix/foundation-2" });
     w.gate("default", { decision: "deny", reason: "unclassified" }, { pr: 17 });
@@ -507,6 +756,17 @@ describe("merge-pr.sh：极简档", { skip }, () => {
     assert.match(lines[0], /^总报告已合入 main：https:\/\/github\.com\/o\/r\/pull\/61 · 合并 [0-9a-f]{12}。请看 docs\/run-report\.md/);
   });
 
+  test("MP-28b 初次地基 stage-0 → main，门禁 allow（merge）：标题改为 feat(foundation): 交付地基，正文不换（是指向 docs/stage0-report.md 的交接说明），merge_method=merge", () => {
+    const w = world("mp-28b", { tier: "high" });
+    w.addPr(62, { head: "stage-0", base: "main", draft: true, title: "[待验收] foundation" });
+    w.gate("default", { decision: "allow", classId: "bootstrap", mergeMethod: "merge", links: { pr: "https://github.com/o/r/pull/62" } }, { pr: 62 });
+    const result = w.run([62], { cwd: "home" });
+    assert.equal(result.code, 0, result.err);
+    assert.equal(w.pr(62).title, "feat(foundation): 交付地基");
+    assert.equal(field(w.puts()[0], "merge_method"), "merge");
+    assert.ok(!w.calls().some((line) => line.startsWith("pr edit 62") && line.includes("--body-file")), "地基不换正文");
+  });
+
   test("MP-31 同一个 main-maintenance PR 在标准档、极简档：各一次 PUT，merge_method 与判定一致（merge、squash），退出 0，各发一次 merged-main 通知", () => {
     for (const [tier, method] of [["standard", "merge"], ["minimal", "squash"]]) {
       const w = world("mp-31-" + tier, { tier });
@@ -648,11 +908,15 @@ describe("merge-pr.sh：维护者路径与高保障档", { skip }, () => {
     const real = exportRealCopy("mp-24");
     for (const item of TRUSTED_COPY_PATHS) assert.ok(existsSync(join(real.copy, ...item.split("/"))), "副本里没有 " + item);
     assert.deepEqual(missingRelativeImports(real.copy), [], "副本里有 .mjs 导入了副本之外的文件");
-    const check = spawnSync(process.execPath, [join(real.copy, ".github", "scripts", "merge-gate.mjs"), "--self-check"], { encoding: "utf8", cwd: real.repo.dir });
+    const check = spawnSync(process.execPath, [join(real.copy, ".github", "scripts", "merge-gate.mjs"), "--self-check"], { encoding: "utf8", cwd: real.repo.dir, windowsHide: true });
     assert.equal(check.status, 0, check.stdout + check.stderr);
+    // 合并入口查叫停用的是副本里的 approvals.mjs read-veto：它在副本里加载得起来（不带 --pr 报用法、退出 2，没去读 GitHub）
+    const veto = spawnSync(process.execPath, [join(real.copy, ".ai", "bin", "approvals.mjs"), "read-veto"], { encoding: "utf8", cwd: real.repo.dir, windowsHide: true });
+    assert.equal(veto.status, 2, veto.stdout + veto.stderr);
+    assert.match(veto.stderr, /用法：read-veto --pr <n>/);
     // 对照：提交里没有债务门脚本，导出的副本自检就报缺文件（自检测的是副本里真的有什么）
     const broken = exportRealCopy("mp-24b", { omit: [".ai/bin/debt.mjs"] });
-    const failed = spawnSync(process.execPath, [join(broken.copy, ".github", "scripts", "merge-gate.mjs"), "--self-check"], { encoding: "utf8", cwd: broken.repo.dir });
+    const failed = spawnSync(process.execPath, [join(broken.copy, ".github", "scripts", "merge-gate.mjs"), "--self-check"], { encoding: "utf8", cwd: broken.repo.dir, windowsHide: true });
     assert.equal(failed.status, 1);
     assert.match(failed.stderr, /debt\.mjs/);
     assert.ok(missingRelativeImports(broken.copy).some((item) => item.endsWith("→ ../../.ai/bin/debt.mjs")), "导入扫描对缺文件是灵敏的");
@@ -1197,7 +1461,7 @@ describe("merge-pr.sh：可信副本的来源（M6A 2.6 修复 1 高②）", { s
     assert.equal(outside.json.reason, "unclassified");
     assert.ok(lstatSync(join(dir, ".github", "scripts")).isDirectory() && !lstatSync(join(dir, ".github", "scripts")).isSymbolicLink(), "联接被换成真目录");
     assert.ok(existsSync(join(twin, "merge-gate.mjs")), "外部拷贝没被动");
-    const verify = spawnSync(process.execPath, [join(w.homeRepo(), ".ai", "bin", "trusted-export.mjs"), "--verify", M(w)], { cwd: w.homeRepo(), encoding: "utf8" });
+    const verify = spawnSync(process.execPath, [join(w.homeRepo(), ".ai", "bin", "trusted-export.mjs"), "--verify", M(w)], { cwd: w.homeRepo(), encoding: "utf8", windowsHide: true });
     assert.equal(verify.status, 0, verify.stderr);
   });
 
@@ -1212,7 +1476,7 @@ describe("merge-pr.sh：可信副本的来源（M6A 2.6 修复 1 高②）", { s
     const base = join(w.homeRepo(), ".git", "review-trusted");
     assert.deepEqual(readdirSync(base), [M(w)]);
     assert.deepEqual(readdirSync(join(w.homeRepo(), ".git")).filter((name) => name.startsWith("m6a-trusted-") || name.startsWith("trusted-")), []);
-    const verify = spawnSync(process.execPath, [join(w.homeRepo(), ".ai", "bin", "trusted-export.mjs"), "--verify", M(w)], { cwd: w.homeRepo(), encoding: "utf8" });
+    const verify = spawnSync(process.execPath, [join(w.homeRepo(), ".ai", "bin", "trusted-export.mjs"), "--verify", M(w)], { cwd: w.homeRepo(), encoding: "utf8", windowsHide: true });
     assert.equal(verify.status, 0, verify.stderr);
   });
 
@@ -1289,10 +1553,10 @@ describe("merge-pr.sh：同名的标签、本地分支顶替不了刚抓取的 m
     const main = w.tip("main");
     const home = w.homeRepo();
     const dir = ensureTrustedCopy({
-      git: (args) => execFileSync("git", ["-C", home, ...args], { encoding: "utf8", maxBuffer: 64 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"] }),
+      git: (args) => execFileSync("git", ["-C", home, ...args], { encoding: "utf8", maxBuffer: 64 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }),
       base: join(home, ".git", "review-trusted"), mainSha: decoy,
     });
-    const verify = spawnSync(process.execPath, [join(home, ".ai", "bin", "trusted-export.mjs"), "--verify", decoy], { cwd: home, encoding: "utf8" });
+    const verify = spawnSync(process.execPath, [join(home, ".ai", "bin", "trusted-export.mjs"), "--verify", decoy], { cwd: home, encoding: "utf8", windowsHide: true });
     assert.equal(verify.status, 0, "前提：decoy 的导出本身是完好的、能通过清单校验：" + verify.stderr);
     const result = w.run([12], { cwd: "home", script: join(dir, ".ai", "bin", "merge-pr.sh"), env: { TRUSTED_DIR: posix(dir), TRUSTED_MAIN_SHA: decoy }, timeout: 900000 });
     assert.equal(result.code, 1, result.err);

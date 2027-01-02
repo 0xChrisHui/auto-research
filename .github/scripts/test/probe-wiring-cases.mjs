@@ -38,7 +38,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 appendFileSync(process.env.ARGS_LOG, process.argv.slice(2).join(" ") + "\\n");
 const real = join(dirname(fileURLToPath(import.meta.url)), "classify-real.mjs");
-process.exitCode = spawnSync(process.execPath, [real, ...process.argv.slice(2)], { stdio: "inherit" }).status ?? 1;
+process.exitCode = spawnSync(process.execPath, [real, ...process.argv.slice(2)], { stdio: "inherit", windowsHide: true }).status ?? 1;
 `;
 
 let copy;

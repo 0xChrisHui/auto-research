@@ -56,6 +56,7 @@ function defaultIo(root) {
     git: (...args) => execFileSync("git", ["-C", root, ...args], {
       encoding: "utf8", timeout: 60000, maxBuffer: 16 * 1024 ** 2, stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      windowsHide: true,
     }),
   };
 }

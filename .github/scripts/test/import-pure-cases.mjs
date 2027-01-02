@@ -39,7 +39,7 @@ function underPermission(dir, script) {
   return spawnSync(process.execPath, [
     "--permission", "--allow-fs-read=" + scripts, "--allow-fs-read=" + aiBin, "--allow-fs-read=" + helpers,
     "--import", preload, "--input-type=module", "-e", script,
-  ], { cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot } });
+  ], { cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, windowsHide: true });
 }
 
 const importing = (file) => "const m = await import(" + JSON.stringify(pathToFileURL(join(scripts, file)).href + "") + ");\n";
@@ -71,7 +71,7 @@ describe("导入无副作用", { skip: supported ? false : "Node 低于 22.13，
     assert.match(result.stderr, /ERR_ACCESS_DENIED/);
   });
   test("夹具在工作：起子进程被拒（ERR_ACCESS_DENIED）", () => {
-    const result = underPermission(sandbox("denied-child"), "import { execFileSync } from 'node:child_process'; execFileSync('git', ['--version']);");
+    const result = underPermission(sandbox("denied-child"), "import { execFileSync } from 'node:child_process'; execFileSync('git', ['--version'], { windowsHide: true });");
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /ERR_ACCESS_DENIED/);
   });

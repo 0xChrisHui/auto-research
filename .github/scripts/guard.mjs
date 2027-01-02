@@ -11,7 +11,7 @@ import { verifyModules } from "../../.ai/bin/batch-state.mjs";
 export { migrationName, validTimestamp, branchOwner, parseFlag };
 
 function git(...args) {
-  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 ** 2 });
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 ** 2, windowsHide: true });
 }
 
 function reject(message) {
@@ -38,7 +38,7 @@ const isD1 = (headBranch) => branchCandidates("main", headBranch).includes("d1-i
 
 // 读档位用的 Git 入口：输出不去首尾空白（档位文件按行解析，空白是格式的一部分）；错误输出留在管道里，不写进守卫的标准错误；30 秒超时。
 // 只有 git，没有 show：readTier 在没有 show 时用 git("show", …)，测试可以只换 git。
-const tierGit = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 ** 2, timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
+const tierGit = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 ** 2, timeout: 30000, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 const tierIo = { git: tierGit };
 
 const SHA40 = /^[0-9a-f]{40}$/;

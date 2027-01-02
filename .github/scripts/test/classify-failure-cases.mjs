@@ -84,7 +84,7 @@ describe("CF-1 classifyCheck 与对外约定的导出", () => {
 
   test("导入没有副作用：不写输出，不设 process.exitCode，只导出函数和常量", () => {
     const url = pathToFileURL(join(root, ".ai/bin/classify-failure.mjs")).href;
-    const result = spawnSync(process.execPath, ["--input-type=module", "-e", "const m = await import(" + JSON.stringify(url) + "); console.log(process.exitCode ?? 'unset', Object.keys(m).sort().join(','));"], { encoding: "utf8" });
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", "const m = await import(" + JSON.stringify(url) + "); console.log(process.exitCode ?? 'unset', Object.keys(m).sort().join(','));"], { encoding: "utf8", windowsHide: true });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stderr, "");
     assert.match(result.stdout.trim(), /^unset /);
@@ -771,12 +771,12 @@ describe("CF-6 静态断言", () => {
     assert.ok(graph.includes('command: "bash .ai/bin/ci-infra.sh quota"') && graph.includes('command: "bash .ai/bin/ci-infra.sh wait"') && graph.includes('command: "bash .ai/bin/infra-wait.sh 8"'));
     for (const edge of [
       "- { from: ci.fail, to: ci_quota }",
-      "- { from: ci_quota.pass, to: prepare_human }",
+      "- { from: ci_quota.pass, to: park_infra }",
       "- { from: ci_quota.fail, to: ci_infra }",
       "- { from: ci_infra.pass, to: infra_wait }",
       "- { from: ci_infra.fail, to: ci_red }",
       "- { from: infra_wait.repeat, to: infra_pause }",
-      "- { from: infra_wait.exhausted, to: prepare_human }",
+      "- { from: infra_wait.exhausted, to: park_infra }",
       "- { from: infra_pause.pass, to: ci }",
       "- { from: infra_pause.fail, to: prepare_blocked }",
     ]) assert.equal(count(edge), 1, edge);
@@ -896,7 +896,7 @@ describe("CF-6 静态断言", () => {
     for (const name of ["wait-checks.sh", "ci-infra.sh", "infra-wait.sh"]) {
       const text = readFileSync(binPath(name), "utf8");
       assert.ok(!text.includes("${{") && !text.includes("GITHUB_OUTPUT"), name);
-      const check = spawnSync("bash", ["-n", binPath(name)], { encoding: "utf8" });
+      const check = spawnSync("bash", ["-n", binPath(name)], { encoding: "utf8", windowsHide: true });
       if (!check.error) assert.equal(check.status, 0, name + ": " + check.stderr);
     }
   });

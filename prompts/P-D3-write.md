@@ -36,13 +36,13 @@
 
 ## 三、通用约束（每一组都适用）
 
-- **只写在独立分支，开 PR。** 分支名 `d3/<组号>`。由我审、我合入 `main`。**你不要自己合并，不要改规则集，不要碰 `main`、`integration`、`production`。**
-- **令牌不写进任何脚本、图、提示词、日志。** 脚本只用服务器上 `agent` 已登录的 `gh`；通知地址和令牌只从服务器的仓库外配置读取，仓库里只写变量名或"读取服务器配置"。转发脚本对不认识的事件名照常转发（`aging`、`watch`、`merged-main`、`report-merged` 等由提交脚本和合并入口发）。
+- **只写在独立分支，开 PR。** 分支名 `d3/<组号>`。由我审、合入 `main`（极简、标准档我回"可以"后可按授权清单 A15 代合，那是另一步）。**你写的时候不要自己合并，不要改规则集，不要碰 `main`、`integration`、`production`。**
+- **令牌不写进任何脚本、图、提示词、日志。** 脚本只用服务器上 `agent` 已登录的 `gh`；通知地址和令牌只从服务器的仓库外配置读取，仓库里只写变量名或"读取服务器配置"。转发脚本 `~/cezar-bin/notify.sh` 自己从 `~/cezar-bin/notify.env`（权限 600）读地址和令牌，不靠 Cezar 服务的环境变量：驾驶舱外运行的地基返修（`foundation-fix.mjs`）也要能发。转发脚本对不认识的事件名照常转发（`aging`、`watch`、`merged-main`、`report-merged` 等由提交脚本和合并入口发）。
 - **仓库是公开的**：不写服务器地址、域名、账号名、`chat_id`。
 - 所有脚本：`#!/usr/bin/env bash` 加手册第 7 节"Windows 与 Git Bash"的固定页眉（被 source 的库和 systemd 启动的只要前两行）；输出不打印任何密钥值；退出码语义写在脚本头注释里。
-- 自动修复循环：`retry`（verify 红、CI 红、审查要求修改、合基线冲突共用）失败合计第 3 次就熔断（最多修复 2 轮，loop 写 `max: 2`，见上表第 8 行）；`decisions`（代决）、`requeue`（合并后重新排队）各自另计（`max: 3`）；耗尽后通知，不静默继续。
+- 自动修复循环：`retry`（verify 红、CI 红、审查要求修改、合基线冲突共用）失败合计第 3 次就熔断（最多修复 2 轮，loop 写 `max: 2`，见上表第 8 行）；地基图例外：审查要求修改（复现成立）经 `review_round`（`max: 12`，只是兜底）进 `fix`、不经 `retry`，审查一侧的上限由 `review-run.mjs` 的退出 12 管（同一块修了两轮还没过）；`decisions`（代决）、`requeue`（合并后重新排队）各自另计（`max: 3`）；耗尽后先经 `judge_next`（`.ai/bin/judge.mjs next`，每个任务最多自己决定 2 次）判断下一步，判断要停才通知，不静默继续；审查要求修改之后先经 `judge_round`。**每个环都要经过一个 `loop` 节点的 `repeat` 口**：Cezar 0.20.0 不收不满足的图（报 "does not pass a loop node's repeat port"）；熔断后的"换个修法"经 `judge_retry`、"等一等再试"经 `judge_wait`（各 `max: 2`，与 `judge.mjs` 的 2 次上限一致，用完转 `prepare_human`）。加节点、改连线后跑 `.github/scripts/test/review-graph-cases.mjs`，它照这条规则核对五张图。
 - **不要改**测试、检查配置、`.github/` 下的任何文件、`.github/protected-paths.txt`（这些属于受保护路径）。你写的东西只放 `.ai/cezar/workflows/`、`.ai/bin/`、`.ai/prompts/` 和 `docs/`。
-- 用于 runner：干活 agent 用 `[干活 agent，例如 codex]`，审查和代决用 `[审查 agent，和干活 agent 不同家族，例如 claude]`。
+- runner 照 `.ai/cezar/agents.json`：`worker` 写代码、返修、写说明，`reviewer` 审查和代决（C2 末尾和使用者确认过，模板默认 claude 写代码、codex 审查）。五张图里的 runner 和审查命令的 `--author` 只用 `node .ai/bin/set-agents.mjs <worker>` 统一改，不手改；改完 `node .ai/bin/set-agents.mjs --check` 要通过。Cezar 项目设置里的默认 runner 和分支命名模型也要是 `worker`（`submit-modules.mjs` 开跑前核对）【待验证】。
 - 凡你**没有实际运行过**的行为，一律标【待验证】，不要写成"已验证"。
 
 ## 四、成组交付
@@ -84,7 +84,7 @@
 
 ### 成组 ③：`submit-modules.sh` + systemd 单元 + 运行台账
 
-**内容：** `.ai/bin/submit-modules.sh`；以 `agent` 运行的 systemd 单元（用户级还是系统级按 A1 实际装法，单元文件放 `.ai/systemd/`，由管理用户安装）；运行台账的读写逻辑（`~/cezar-state/<项目名>/<批次>.json`，**不进仓库**；摘要 `<批次>-summary.md`）。对应 3.5.3 的"重启恢复"。
+**内容：** `.ai/bin/submit-modules.sh`；以 `agent` 运行的 systemd 单元（随模板带来的 `.ai/systemd/submit-modules@.service`，一个项目一个实例 `submit-modules@<项目名>`；用户级还是系统级按 A1 实际装法，由管理用户安装）；这个项目的设置文件 `~/cezar-state/<项目名>/submit-modules.env` 和放开发令牌的 `github.env`（手册 3.5.3"提交服务的设置"，都不进仓库）；运行台账的读写逻辑（`~/cezar-state/<项目名>/<批次>.json`，**不进仓库**；摘要 `<批次>-summary.md`）。对应 3.5.3 的"重启恢复"。
 
 **验证项和通过标准：**
 

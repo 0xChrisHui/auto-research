@@ -24,6 +24,7 @@ const state = load();
 const before = JSON.stringify(state, null, 2);
 const git = (...rest) => execFileSync("git", ["-C", state.origin, "-c", "user.name=test", "-c", "user.email=test@example.invalid", ...rest], {
   encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  windowsHide: true,
 }).trim();
 const result = handle(args, state, { git });
 const after = JSON.stringify(state, null, 2);

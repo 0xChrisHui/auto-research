@@ -304,7 +304,7 @@ test("sharedEntry 正则的现行含义", () => {
 
 describe("CLI owners", () => {
   const root = process.env.M5_FIXTURE_DIR ||
-    join(execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", cwd: scriptsDir }).trim(), "local", "test-fixtures");
+    join(execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", cwd: scriptsDir, windowsHide: true }).trim(), "local", "test-fixtures");
   const dir = join(root, "path-pattern-cli");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -323,7 +323,7 @@ describe("CLI owners", () => {
   }
 
   const owners = (file, ...paths) => {
-    const result = spawnSync(process.execPath, [cliPath, "owners", file, ...paths], { encoding: "utf8" });
+    const result = spawnSync(process.execPath, [cliPath, "owners", file, ...paths], { encoding: "utf8", windowsHide: true });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   };
 

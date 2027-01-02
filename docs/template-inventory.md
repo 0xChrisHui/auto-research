@@ -16,7 +16,8 @@
 - `.ai/variants/pristine.json.gz`：模板原件包，切换开发方式时用，不要打开或改，定型时生成
 - `.ai/variants/README.md`：说明这个目录只给定型和切换命令用（定型后原件包也放在这里）
 - `.ai/bin/acceptance-lib.mjs`：锁定验收脚本的公用函数；`gen-labels`、`required-tests`、`spec-lint`、`contract-matrix`、`ref-verify` 导入
-- `.ai/bin/approvals.mjs`：把要你决定的事列成单子并批量决定；你在自己的终端运行
+- `.ai/bin/annotate-html.mjs`：把 README.md 这类 md 做成浏览器里的批注页，再把你的批注读出来给 AI 照着改（md 不改）；G2 定 README（不走 D～G 的项目是做完交付前）调用，导入 `questionnaire-html.mjs`、`open-file.mjs`
+- `.ai/bin/approvals.mjs`：把要你决定的事列成单子并批量决定，也能叫停 AI 正在处理的地基小改 PR（`override`）；你在自己的终端运行
 - `.ai/bin/automerge.sh`：审查通过后按提交号合并 PR，或收回自动合并；执行器流程和 `merge-pr.sh` 调用
 - `.ai/bin/batch-cycle.mjs`：提交服务每一轮的派发逻辑；`submit-modules.mjs` 调用（仅云端版）
 - `.ai/bin/batch-evidence.mjs`：按运行和 PR 的证据判定板块状态；`batch-cycle.mjs`、`batch-finish.mjs` 调用（仅云端版）
@@ -24,6 +25,7 @@
 - `.ai/bin/batch-io.mjs`：读 GitHub 和事件记录的公用函数；`integration-head`、`real-chain` 等导入
 - `.ai/bin/batch-state.mjs`：台账和板块清单校验的公用函数；GitHub 守卫、`check-modules.mjs` 等导入
 - `.ai/bin/batch-watch.mjs`：长时间运行只提醒不停止的看门狗；`submit-modules.mjs` 调用（仅云端版）
+- `.ai/bin/watch-chain.mjs`：服务器看护，提交服务停了、卡住、没进展、子任务合了板块没接着做、分支没推送时提醒，只读不改（仅云端版）
 - `.ai/bin/check-modules.mjs`：核对 `docs/modules.json` 的格式和板块规模；C3 写计划时运行
 - `.ai/bin/ci-infra.sh`：判断失败是否属于基础设施类；执行器流程和 `infra-wait.sh` 调用
 - `.ai/bin/ci-red.sh`：判断 PR 是否真的检查失败；执行器流程调用
@@ -33,15 +35,20 @@
 - `.ai/bin/contract-matrix.mjs`：核对锁定用例访问的页面和接口都有业主；E2 动作 8c 你在本机运行
 - `.ai/bin/debt.mjs`：审查遗留台账和 F2、G2 两道门；总报告、`merge-gate.mjs` 和你调用
 - `.ai/bin/delivery-base.mjs`：按档位给出交付分支和必过检查；各交付脚本调用
-- `.ai/bin/delivery.sh`：核对任务范围并执行交付步骤；执行器流程调用
+- `.ai/bin/delivery.sh`：核对任务范围并执行交付步骤（地基返修分支对到 `origin/stage-0`、快进推回 `stage-0`、找回原来的地基草稿 PR）；执行器流程调用
+- `.ai/bin/estimate.mjs`：完成时间估算（最初估计、完成占比、实时估计和最晚时间，按估算记录修正）；`progress.mjs` 导入
 - `.ai/bin/failure-title.sh`：识别失败标题、生成成功标题；`delivery.sh`、`automerge.sh`、`merge-pr.sh` 调用
+- `.ai/bin/dotenv.mjs`：按 dotenv 的规则读 `.env.local`（多行、带引号的值整段取）；`env-value.mjs`、`real-chain.mjs` 导入
+- `.ai/bin/env-value.mjs`：把 `.env.local` 里一个值接给下一条命令（同步测试密钥到 Vercel、GitHub 时用；不在屏幕上打印，`--check` 只说有没有、几行）
 - `.ai/bin/file-perm.mjs`：核对或锁定只有你能读的文件；D1 配置时运行，`secret-paste.mjs` 导入
+- `.ai/bin/foundation-fix.mjs`：云端地基返修的后备路：平常的返修在驾驶舱里提交（每次新分支，`delivery.sh` 快进推回 `stage-0`），驾驶舱提交不了时由它在服务器上为 `stage-0` 另建返修工作树，按地基交付图走一遍（仅云端版）
 - `.ai/bin/gen-labels.mjs`：从计划的界面名称表生成冻结副本和代码；C3 自检、E1 地基、`pnpm acceptance` 调用
 - `.ai/bin/health-probe.mjs`：判红前探测测试预览和数据库是否健康；`wait-checks.sh` 调用
 - `.ai/bin/infra-wait.sh`：基础设施失败时等待后重跑那次检查；执行器流程调用
 - `.ai/bin/intake_md.py`：从接入清单 JSON 生成 `.md` 并核对是否过期；C4、C5、D1 调用
 - `.ai/bin/integration-head.mjs`：核对交付分支当前头的迁移和全量 e2e；E3、F1 开跑前和开批次时调用
 - `.ai/bin/integration-pr.sh`：读 PR 和退回草稿的公用函数；`automerge.sh`、`wait-merged.sh` 引入
+- `.ai/bin/judge.mjs`：等你决定时的判断：返修中每次审查要求修改之后按宏观视角判断还值不值得修，熔断之后、要停下等你之前判断下一步（新开会话、同一家 AI 的另一个型号）；两张交付图和目标文件调用
 - `.ai/bin/ledger.mjs`：查看和改批次账本（重做、收养、修正）；经 `ledger.sh` 运行（仅云端版）
 - `.ai/bin/ledger.sh`：拿提交服务的锁再运行 `ledger.mjs`；你在服务器上运行（仅云端版）
 - `.ai/bin/merge-evidence.mjs`：极简档下读合并时必过检查全绿的凭据；`batch-io.mjs` 导入
@@ -50,49 +57,68 @@
 - `.ai/bin/overlap.mjs`：判断落后的 PR 要不要合基线；`automerge.sh` 和另开的会话调用
 - `.ai/bin/pool.sh`：准备任务的依赖和环境，管理池位工作树；执行器流程和另开的会话调用
 - `.ai/bin/privacy_scan.py`：推送前扫描新增行里的隐私，只报位置；D1、D2 运行
+- `.ai/bin/progress.mjs`：开发进度快照（阶段、状况、地基分段、批次、预计完成时间），只写估算记录；你或电脑上的进度侧边栏插件运行；导入 `estimate.mjs`
 - `.ai/bin/questionnaire-html.mjs`：把问卷做成网页填写再写回 md；C1 和问卷环节调用
+- `.ai/bin/quiet-run.sh`：跑检查命令，完整输出写进日志文件，屏幕上只留失败的行和结尾（AI 会话每一轮都会重读屏幕输出）；两张交付图、目标文件和 `AGENTS.md` 的"省着读"用
 - `.ai/bin/real-chain.mjs`：在联调部署上跑最小真实链路；E3 你运行
 - `.ai/bin/ref-verify.mjs`：用参考实现在本机验证锁定用例；E1c 和用例勘误时运行
 - `.ai/bin/report-facts.sh`：写入并核对总报告的事实段；总报告流程调用
 - `.ai/bin/required-tests.mjs`：核对验收登记和用例状态；`pnpm acceptance`、E2 动作 8 调用
-- `.ai/bin/review-run.mjs`：调另一家 AI 命令行审查并提交回执；执行器流程和另开的会话调用
+- `.ai/bin/review-run.mjs`：调另一家 AI 命令行审查并提交回执，手写改动超过 60 个文件时自动分块审查（手册 3.2）；执行器流程和另开的会话调用
 - `.ai/bin/run-report.mjs`：从台账和 GitHub 生成总报告事实表；批次收尾时调用
 - `.ai/bin/session-prompt.mjs`：生成返修、地基修订、审查会话的提示词；你另开会话前运行
 - `.ai/bin/secret-paste.mjs`：密钥粘贴文件：要你填 API key 这类时开一个只要粘贴的文本文件，填完写进 `.env.local` 并锁成只有你能读，不打印值；导入 `file-perm.mjs`、`open-file.mjs`
 - `.ai/bin/set-executor.mjs`：定开发方式或切换版本；C2 动作 7 调用
+- `.ai/bin/set-agents.mjs`：云端版谁写代码、谁审查和代决，同时改 `.ai/cezar/agents.json` 和五张图；C2 定云端版、A2 时运行（仅云端版）
 - `.ai/bin/slim.mjs`：瘦身：计划定下不走模板 D～G 流程（小工具、脚本这类）时，删掉用不上的模板文件并在本地提交；按计划动手前运行一次，见 `docs/reply-style.md`
 - `.ai/bin/smoke.sh`：冒烟任务的分支核对和交付步骤；D3 冒烟流程调用
 - `.ai/bin/spec-lint.mjs`：静态核对锁定 spec 的写法；`pnpm acceptance` 调用
 - `.ai/bin/status.mjs`：输出一行批次状态；你和另开的会话运行
 - `.ai/bin/submit-modules.mjs`：提交服务本体，按依赖把板块提交给 Cezar；`submit-modules.sh` 调用（仅云端版）
 - `.ai/bin/submit-modules.sh`：拿项目锁并启动提交服务；systemd 服务或你运行（仅云端版）
+- `.ai/bin/park-policy.mjs`：读授权清单里的"搁置后自动处理"表，定子任务的种类和允许改的路径；提交服务和 `child-scope.mjs` 用（仅云端版）
+- `.ai/bin/child-scope.mjs`：子任务推送前核对改动只属于派发的那一种；子任务图调用（仅云端版）
+- `.ai/bin/trust-entry.sh`：服务器上的可信入口，装成 `/usr/local/bin/cezar-trust`，以单独的系统用户持有机器账号令牌，代 `review-run.mjs` 提交审查回执、代合并入口做要越过规则集的合并；高保障档存了维护者令牌时替你合开着的那几类子任务（仅云端版）
 - `.ai/bin/trusted-export.mjs`：从 `main` 固定提交导出可信脚本副本；`trusted-run.sh`、`review-run.mjs`、`wait-checks.sh` 调用
 - `.ai/bin/trusted-run.sh`：在可信副本里运行合并入口；`merge-pr.sh` 使用
 - `.ai/bin/validate_intake.py`：校验接入清单和 D1 门禁；C4、C5、D1 运行
 - `.ai/bin/wait-checks.sh`：等必过检查结果，失败时记录并分类；执行器流程调用
 - `.ai/bin/wait-merged.sh`：等 PR 按批准的提交号合并；执行器流程调用
 - `.ai/bin/waivers-check.mjs`：F1 开跑前核对未关闭的豁免；开批次时调用
+- `.ai/cezar/agents.json`：云端版的分工，默认 Claude Code 写代码、Codex 审查和代决；只用 `set-agents.mjs` 改，提交脚本按它提交任务（仅云端版）
 - `.ai/cezar/workflows/final-report.yaml`：总报告工作流图（仅云端版）
 - `.ai/cezar/workflows/foundation-delivery.yaml`：地基交付工作流图（仅云端版）
+- `.ai/cezar/workflows/foundation-revision.yaml`：子任务工作流图：搁置的板块等的地基修订、锁定用例勘误、类型同步，由提交服务按"搁置后自动处理"表派发（仅云端版）
 - `.ai/cezar/workflows/module-delivery.yaml`：板块和返修交付工作流图（仅云端版）
 - `.ai/cezar/workflows/smoke.yaml`：冒烟工作流图（仅云端版）
+- `.ai/prompts/child-task.md`：子任务（搁置后自动处理）的做法，子任务图的 `implement`、`fix` 节点用（仅云端版）
 - `.ai/prompts/final-report.md`：总报告撰写提示词
 - `.ai/prompts/foundation-review.md`：地基审查正文
+- `.ai/prompts/macro-view.md`：宏观视角（还值得在这里修吗），`judge.mjs` 用
 - `.ai/prompts/maintainer-review.md`：维护者类别改动的审查正文
 - `.ai/prompts/module-review.md`：板块审查正文
 - `.ai/prompts/must-human.md`："必须你"清单
+- `.ai/prompts/predict-reply.md`：预判你的回复（要停下等你之前先想你会怎么回），`judge.mjs`、`decide` 节点和目标文件第六节用
 - `.ai/prompts/review-arbitrate.md`：审查意见仲裁提示词
 - `.ai/prompts/review-output.md`：审查回执格式，`review-run.mjs` 附在提示词末尾
 - `.ai/prompts/session-foundation-fix.md`：地基修订会话模板，`session-prompt.mjs` 填写
 - `.ai/prompts/session-module-fix.md`：板块返修会话模板，`session-prompt.mjs` 填写
 - `.ai/prompts/session-reviewer.md`：审查会话模板，`session-prompt.mjs` 填写
 - `.ai/prompts/strict-review.md`：改护栏、锁定测试等的更严审查清单
-- `.ai/systemd/submit-modules.service`：让提交服务常驻的 systemd 单元（仅云端版）
+- `.ai/prompts/visual-review.md`：代码审过以后、端到端测试报告后到时的界面核对（只看截图和无障碍结果），`review-run.mjs` 用
+- `.ai/systemd/submit-modules@.service`：让提交服务常驻的 systemd 单元，一个项目一个实例 `submit-modules@<项目名>`（仅云端版）
+- `.ai/systemd/watch-chain@.service`：服务器看护的单元，跑一次 `watch-chain.mjs`，一个项目一个实例（仅云端版）
+- `.ai/systemd/watch-chain@.timer`：服务器看护的计时器，每 10 分钟启动一次上面那个单元（仅云端版）
+
+### .claude/
+
+- `.claude/skills/cloud-progress/`：开发进度侧边栏（Claude Code 插件，两版都用）：信任项目文件夹后自动加载，每隔几分钟跑 `progress.mjs`，进入 E、F 阶段时自动打开，画地基分段或批次的流动进度条；云端版读 D3 写下的 `local/progress-target.json` 经 SSH 接上
 
 ### .github/
 
 - `.github/protected-paths.txt`：受保护路径清单，守卫按它拒绝越界改动
 - `.github/release-approvals.json`：地基修订的批准记录，模板里是空的
+- `.github/scripts/debt-rows.mjs`：审查回执怎样变成债务台账的行；`debt.mjs` 和 `merge-gate.mjs` 共用
 - `.github/scripts/change-classes.mjs`：允许合并的变更类别表；守卫、预览证据、发布链共用
 - `.github/scripts/failure-comment.mjs`：在 PR 上写红灯原因评论；`failure-comment.yml` 调用
 - `.github/scripts/guard.mjs`：核对 PR 改动范围、开关和迁移；`guard.yml` 调用
@@ -147,10 +173,11 @@
 - `docs/intake-checklist.sample.md`：样例生成的可读表
 - `docs/intake-checklist.schema.json`：接入清单的 JSON Schema
 - `docs/intake-checklist.schema.md`：接入清单格式说明
-- `docs/ops/authorizations.md`：授权清单，只由你改
+- `docs/ops/authorizations.md`：授权清单，内容只由你定（A15 里经你同意后代写除外）
 - `docs/reply-style.md`：AI 回复你的规范
 - `docs/requirements.md`：你的需求原话
 - `docs/review-risks.md`：评审预警的风险登记
+- `docs/review-scope.md`：板块审查的必修范围（哪些问题挡合并）；`review-run.mjs` 从 `origin/main` 读
 - `docs/template-inventory.md`：本盘点
 - `docs/tier.md`：开发档位记录
 - `docs/waivers.md`：豁免登记
@@ -158,6 +185,7 @@
 
 ### prompts/
 
+- `prompts/P-B1-explore.md`：B1 先头脑风暴还是直接开始；头脑风暴时在对话里陪你聊开，收拢后写发散记录
 - `prompts/P-B1-inventory.md`：重新生成本盘点
 - `prompts/P-C1-ask.md`：C1 读需求后追问
 - `prompts/P-C1-check.md`：C1 你答完问卷后核对
@@ -191,7 +219,7 @@
 
 - `.gitattributes`：换行统一为 LF
 - `.gitignore`：忽略密钥文件、依赖、构建产物和 `local/`
-- `README.md`：模板说明
+- `README.md`：模板说明；C3 计划定稿后 AI 把它换成本项目的介绍
 
 ## 3. 约定
 
@@ -202,7 +230,7 @@
 - 必须有 `id` 为 `foundation`、`dependsOn` 为空的一项；依赖的板块要存在，不能循环。出处：`.ai/bin/batch-state.mjs`。
 - `writablePaths` 非空，用相对路径，不含 `..` 和反斜杠。出处：`.ai/bin/batch-state.mjs`。
 - 业务板块的可写路径要含它的 `docs/decisions/<板块ID>.md`。出处：`prompts/P-C3-final.md`。
-- `estimate` 是整数 `lockedTests`、`files`，上限 30 和 60；超限要写 `oversizeReason`。出处：`.ai/bin/check-modules.mjs`。
+- `estimate` 是整数 `lockedTests`、`files`，业务板块上限 20 和 30；`foundation` 也要写，`files` 只算手写文件（不含机器生成的测试数据），上限 100，`lockedTests` 是它要写的锁定用例总数，不设上限；超限要写 `oversizeReason`。出处：`.ai/bin/check-modules.mjs`。
 - 通配只有 `*`（不跨 `/`）和 `**`，其余字符按字面比较；以点开头的名字要用以点开头的模式段匹配。出处：`.github/scripts/path-pattern.mjs`。
 - `src/app/page.tsx`、`src/app/maintain/page.tsx`、`src/features/*/jobs.ts` 是共享入口，只能写完整文件名归一个业务板块。出处：`.github/scripts/path-pattern.mjs`、`.github/scripts/guard.mjs`。
 
@@ -274,7 +302,7 @@
 
 - 板块清单沿用 `id`、`dependsOn`、`writablePaths`、`estimate` 四个字段；要加字段就写明谁读它。
 - 地基单独成块，`id` 是 `foundation`，不依赖任何板块。
-- 每个业务板块不超过 30 个锁定用例、60 个文件，超了就拆。
+- 每个业务板块不超过 20 个锁定用例、30 个文件，超了就拆。
 - 每个业务板块的可写路径含自己的决策文件，并在计划里写"规模"一行。
 - 可写路径只用 `*`、`**` 两种通配；共享入口写完整文件名，且只归一个板块。
 - 迁移放 `db/migrations/`，按既定文件名写，只追加；删数据的迁移单独开 PR。
@@ -289,7 +317,7 @@
 - 板块不改受保护路径；公共改动走地基修订或 `main` 维护。
 - 分支名按第 3 项的类别起。
 - D3 只核对和实例化已有的脚本、提示词和工作流，不从零重写。
-- 执行器是 Cezar，沿用 `.ai/cezar/workflows/` 的四张图和提交服务。
+- 执行器是 Cezar，沿用 `.ai/cezar/workflows/` 的五张图和提交服务。
 - 密钥落点按本机、服务器环境文件、Vercel Preview、GitHub Secrets 写。
 
 ## 手册核对

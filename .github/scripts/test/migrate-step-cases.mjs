@@ -14,7 +14,7 @@ const workflow = readFileSync(new URL("../../workflows/migrate.yml", import.meta
 const posix = (path) => path.replaceAll("\\", "/");
 
 function probeBash() {
-  const probe = spawnSync("bash", ["-c", 'for c in jq base64 tar cmp; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8" });
+  const probe = spawnSync("bash", ["-c", 'for c in jq base64 tar cmp; do command -v "$c" >/dev/null || { echo "missing $c"; exit 1; }; done; echo ok'], { encoding: "utf8", windowsHide: true });
   if (probe.error) return "找不到 bash（" + probe.error.code + "），migrate.yml 生产写入步骤的用例没有运行";
   if (probe.status !== 0 || probe.stdout.trim() !== "ok") return "bash 缺少需要的命令（" + (probe.stdout || probe.stderr).trim() + "），migrate.yml 生产写入步骤的用例没有运行";
   return false;
@@ -103,7 +103,7 @@ function run(name, { recheckJson, recheckFail = false, fetchFail = false, mode =
     FAKE_RECHECK_JSON: recheckJson ?? "", FAKE_RECHECK_FAIL: recheckFail ? "1" : "", FAKE_FETCH_FAIL: fetchFail ? "1" : "", FAKE_MAIN_SHA,
   });
   // Actions 的 run 步骤默认是 bash -e。
-  const result = spawnSync("bash", ["-e", "step.sh"], { cwd: dir, env, encoding: "utf8", timeout: 60000 });
+  const result = spawnSync("bash", ["-e", "step.sh"], { cwd: dir, env, encoding: "utf8", timeout: 60000, windowsHide: true });
   const lines = readFileSync(log, "utf8").split("\n").filter(Boolean);
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, lines, migrator: lines.find((line) => line.startsWith("MIGRATOR ")), recheck: lines.find((line) => line.startsWith("RECHECK ")), cert: lines.find((line) => line.startsWith("CERT ")) };
 }

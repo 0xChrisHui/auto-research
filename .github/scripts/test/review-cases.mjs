@@ -177,6 +177,7 @@ describe("真实的 downloadArtifact：压缩包里只能有一个指定名字�
     writeFileSync(join(dir, "artifacts.json"), JSON.stringify(artifacts));
     const result = spawnSync(process.execPath, ["--import", preload, driver, "900", name, ...(fileName ? [fileName] : [])], {
       cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_REPOSITORY: REPO, FAKE_GH_ARTIFACTS: join(dir, "artifacts.json"), FAKE_GH_ROUTES: join(dir, "routes.json") },
+      windowsHide: true,
     });
     return JSON.parse(result.stdout.trim().split("\n").at(-1));
   }

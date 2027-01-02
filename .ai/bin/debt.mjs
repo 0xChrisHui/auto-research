@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { branchOwner } from "../../.github/scripts/change-classes.mjs";
+import { CONTROL, DEBT_ID, GATES, cell, rowsFromReceipt } from "../../.github/scripts/debt-rows.mjs";
 import { blobReaderGit, defaultIo as reviewIo, kindOf, listChanges, readReviewRecord, reviewRequired } from "../../.github/scripts/review-record.mjs";
 import { allowsDirectMain, readTier } from "../../.github/scripts/tier.mjs";
 
@@ -23,24 +24,15 @@ export const REPORT_PATH = "docs/run-report.md";
 export const COLUMNS = Object.freeze(["编号", "板块", "负责", "严重度", "风险", "门", "状态", "摘要", "复现", "来源", "关闭证据"]);
 const KEYS = Object.freeze(["id", "module", "owner", "severity", "risk", "gate", "status", "summary", "repro", "source", "closeEvidence"]);
 const STATUSES = Object.freeze(["open", "closed", "dismissed"]);
-const GATES = Object.freeze(["F2-testnet", "G2-prod", "none"]);
-const DEBT_ID = /^D-([1-9][0-9]*)-([A-Za-z0-9_-]{1,24})$/;
 const CLOSE_LINE = /^- 债务关闭 (D-[1-9][0-9]*-[A-Za-z0-9_-]{1,24})：(.+)$/;
 const SHA40 = /^[0-9a-f]{40}$/;
 const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._/@^~{}+-]*$/;
 const MAX_COMMITS = 5000;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 
-// ───────── 单元格与数据指纹（纯函数） ─────────
+// 单元格清洗和"回执 → 台账行"在 .github/scripts/debt-rows.mjs，合并判定用的是同一份。
+export { cell, rowsFromReceipt };
 
-// 单元格：去换行与控制字符、| 换成 /、压空白、截 200 字；空了写 —。
-export function cell(text, { repro = false } = {}) {
-  let value = String(text ?? "").replace(CONTROL, " ");
-  if (repro) value = value.replace(/`/g, "'");
-  value = value.replace(/\|/g, "/").replace(/\s+/g, " ").trim().slice(0, 200).trim();
-  if (value === "") return "—";
-  return repro ? "`" + value.slice(0, 198) + "`" : value;
-}
+// ───────── 数据指纹（纯函数） ─────────
 
 // 数据指纹 = 按编号排序的 [编号, 状态, 门] 三元组数组的 JSON 的 SHA-256 前 16 位。
 export function fingerprint(rows) {
@@ -112,30 +104,6 @@ export function renderLedger({ snapshot, rows, rejectedClosures = [], now }) {
 }
 
 // ───────── 回执 → 台账行 ─────────
-
-// record：签发后的回执（receipt-<头> 产物里的 JSON）。failed 为真：回执的状态是失败（被越过审查合并），处置为 open 的必修项也生成 open 行。
-export function rowsFromReceipt(record, { pr, headSha, owner, module = owner, runId, failed = false } = {}) {
-  const source = `PR #${pr} @${String(headSha).slice(0, 7)} run ${runId ?? "?"}`;
-  const rows = [];
-  for (const item of Array.isArray(record?.findings) ? record.findings : []) {
-    const id = `D-${pr}-${String(item?.id ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24)}`;
-    if (!DEBT_ID.test(id)) continue;
-    let status = null;
-    let gate = GATES.includes(item.gate) ? item.gate : "none";
-    if (item.disposition === "deferred") status = "open";
-    else if (item.disposition === "dismissed") status = "dismissed";
-    else if (failed && item.disposition === "open" && item.kind === "must") {
-      status = "open";
-      gate = "F2-testnet";
-    }
-    if (status === null) continue;
-    rows.push({
-      id, module: cell(module), owner: cell(owner), severity: cell(item.severity), risk: cell(item.risk), gate, status, summary: cell(item.summary),
-      repro: cell(item.repro, { repro: true }), source, closeEvidence: "—",
-    });
-  }
-  return rows;
-}
 
 // 取不到回执的 PR：D-<PR 号>-R0，门 F2-testnet（F2、G2 都拦）。
 export function missingRow({ pr, headSha, owner, module = owner, reason } = {}) {
@@ -531,7 +499,7 @@ export function defaultIo() {
   const base = reviewIo();
   return {
     ...base,
-    git: (args) => execFileSync("git", args, { cwd: base.root, encoding: "utf8", maxBuffer: 64 * 1024 ** 2, timeout: 120000, stdio: ["ignore", "pipe", "pipe"] }),
+    git: (args) => execFileSync("git", args, { cwd: base.root, encoding: "utf8", maxBuffer: 64 * 1024 ** 2, timeout: 120000, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }),
     print: (line) => process.stdout.write(line + "\n"),
     err: (text) => process.stderr.write(text + "\n"),
   };

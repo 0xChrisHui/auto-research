@@ -915,7 +915,7 @@ describe("render 与命令行", () => {
     mkdirSync(join(root, "Downloads"), { recursive: true });
     return root;
   }
-  const cli = (root, args, input) => spawnSync(process.execPath, [join(root, ".ai", "bin", "questionnaire-html.mjs"), ...args], { cwd: root, encoding: "utf8", input });
+  const cli = (root, args, input) => spawnSync(process.execPath, [join(root, ".ai", "bin", "questionnaire-html.mjs"), ...args], { cwd: root, encoding: "utf8", input, windowsHide: true });
 
   test("QH-35 命令行全流程：render → 页面答案 JSON → import（--stdin 和下载目录）→ 再 render 再 import 无变化", () => {
     const root = project("cli-flow");
@@ -1166,5 +1166,41 @@ describe("下载位置：系统“下载”文件夹被挪到别的盘、浏览�
     assert.match(r.message, /填写内容取自 questionnaire-answers-/);
     assert.deepEqual(readdirSync(other), []);
     assert.equal(readdirSync(join(root, "local", "questionnaire-answers")).length, 1);
+  });
+});
+
+describe("头脑风暴的短填写页：P-B1-explore 第 9 条", () => {
+  test("QH-84 照第 9 条写的短页（几个画面、一题有推荐、一题关于感受不写推荐）能做成填写页：没推荐的题提示要你来定，留空写回时保持原样并列出来", () => {
+    const prompt = readFileSync(join(binDir, "..", "..", "prompts", "P-B1-explore.md"), "utf8");
+    assert.ok(prompt.includes("docs/explore/pick-<N>.md"));
+    assert.ok(prompt.includes("关于我自己的感受、给谁用、钱、公开不公开的题不写推荐"));
+    const md = [
+      "# 挑一个最近的",
+      "",
+      "1. 约个点，各在各家一起背。",
+      "2. 谁先到谁点亮，后到的接着来。",
+      "3. 几个人一起攒一个数。",
+      "",
+      "### 1. 哪个最近？不对的地方直接改",
+      "",
+      "推荐：2（你说过总凑不齐人）",
+      "",
+      "我的想法：",
+      "",
+      "### 2. 要是没人接，你心里会怎么想？",
+      "",
+      "我的想法：",
+      "",
+    ].join("\n");
+    const doc = parseDocument(md, { source: "pick-1.md" });
+    assert.equal(doc.slots.length, 2);
+    assert.deepEqual(doc.slots.map((s) => s.rec), ["2（你说过总凑不齐人）", ""]);
+    const html = renderHtml(md, { source: "pick-1.md" });
+    assertInOrder(md, html);
+    assert.match(html, /这题没有推荐，需要你来定/);
+    const r = applyAnswers(md, answersFor(md, () => {}, { source: "pick-1.md" }), { source: "pick-1.md" });
+    assert.deepEqual(r.recommended, ["1"]);
+    assert.deepEqual(r.empty, ["2"]);
+    assert.ok(r.text.includes("我的想法：按推荐（2（你说过总凑不齐人））"));
   });
 });
